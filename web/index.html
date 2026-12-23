@@ -3,22 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ISMN reference soil moisture</title>
+<title>In situ soil moisture reference</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <h1>ISMN reference soil moisture</h1>
+    <h1>In situ soil moisture reference</h1>
     <span id="built" class="muted"></span>
   </div>
-  <nav class="modes" role="tablist" aria-label="Mode">
-    <button role="tab" id="tab-lsm" data-mode="lsm" aria-selected="true">LSM mode</button>
-    <button role="tab" id="tab-qc" data-mode="qc" aria-selected="false">QAQC mode</button>
-  </nav>
+  <div class="top-right">
+    <nav class="modes" role="tablist" aria-label="Mode" hidden>
+      <button role="tab" id="tab-lsm" data-mode="lsm" aria-selected="true">LSM mode</button>
+      <button role="tab" id="tab-qc" data-mode="qc" aria-selected="false">QAQC mode</button>
+    </nav>
+    <button id="go-home" class="btn" hidden>&larr; Back to home</button>
+  </div>
 </header>
 
-<main class="layout">
+<section id="home" class="home">
+  <div class="home-inner">
+    <p class="home-kicker">Quality-controlled in situ soil moisture</p>
+    <h2 class="home-title">Choose a mode</h2>
+    <div class="home-cards">
+      <button class="home-card" data-mode="lsm">
+        <span class="hc-name">LSM mode</span>
+        <span class="hc-count" id="hc-lsm"></span>
+        <span class="hc-text">Reference stations for land surface model evaluation: QAQC soil moisture at the surface (5 cm) and in the root zone, native or gap-filled, with a CSV download per station.</span>
+        <span class="hc-go">Open LSM mode &rarr;</span>
+      </button>
+      <button class="home-card" data-mode="qc">
+        <span class="hc-name">QAQC mode</span>
+        <span class="hc-count" id="hc-qc"></span>
+        <span class="hc-text">Every station and every depth: raw data, what the QAQC removed and why, soil temperature, sensor changes and the expert decisions, with tools to annotate and export decisions.</span>
+        <span class="hc-go">Open QAQC mode &rarr;</span>
+      </button>
+    </div>
+    <p class="home-foot muted">Upload mode (your own station) is planned.</p>
+  </div>
+</section>
+
+<main class="layout" id="main" hidden>
   <aside class="side">
     <div class="filters">
       <label>Network
@@ -107,7 +132,7 @@
     <button id="x-export" class="btn primary">Export decision files</button>
     <label class="btn file">Merge a reviewer file<input id="x-merge" type="file" accept=".csv"></label>
   </div>
-  <span class="muted">Data: International Soil Moisture Network (ISMN), QAQC by sm_qc.</span>
+  <span class="muted">Data: ISMN</span>
 </footer>
 
 <script src="vendor/plotly-2.35.2.min.js"></script>

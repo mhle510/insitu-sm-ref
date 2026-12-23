@@ -1,11 +1,14 @@
-# ISMN reference soil moisture dashboard
+# insitu-sm-ref
 
-An offline dashboard for the QAQC'd ISMN soil moisture dataset (`ismn_ref_global_v1`), built for
+An offline dashboard for quality-controlled in situ soil moisture from ISMN (`ismn_ref_global_v1`), built for
 land surface model (LSM) soil moisture evaluation.
 
 Author: Hung Le
 
 ## Modes
+
+The page opens on a home menu with the two modes; **Back to home** returns to it.
+
 
 | Mode | Stations | What it shows |
 |---|---|---|

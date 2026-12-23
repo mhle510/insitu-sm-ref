@@ -606,11 +606,35 @@
     else { state.id = null; $("station").hidden = true; $("empty").hidden = false; drawMap(); drawList(); }
   }
 
+  var mapReady = false;
+  function openMode(m) {
+    if (location.hash !== "#" + m) { location.hash = m; return; }   // hashchange calls back
+    $("home").hidden = true; $("main").hidden = false;
+    document.querySelector(".modes").hidden = false; $("go-home").hidden = false;
+    if (!mapReady) {
+      drawMap();
+      $("map").on("plotly_click", function (ev) { var p = ev.points && ev.points[0]; if (p && p.customdata) selectStation(p.customdata); });
+      mapReady = true;
+    }
+    setMode(m);
+    window.dispatchEvent(new Event("resize"));
+  }
+  function goHome() {
+    if (location.hash) { history.pushState("", document.title, location.pathname + location.search); }
+    if (state.selecting) setSelecting(false);
+    $("main").hidden = true; $("home").hidden = false;
+    document.querySelector(".modes").hidden = true; $("go-home").hidden = true; $("export-bar").hidden = true;
+  }
+  function fromHash() {
+    var h = location.hash.replace("#", "");
+    if (h === "lsm" || h === "qc") openMode(h); else goHome();
+  }
+
   function init() {
     $("built").textContent = (BUILT.product ? BUILT.product + ", " : "") + "built " + (BUILT.date || "") + "  ·  " +
                              STATIONS.length + " stations, " + STATIONS.filter(isSel).length + " selected";
     $("a-reviewer").value = storeGet("ismn_dash_reviewer") || "";
-    document.querySelectorAll(".modes button").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
+    document.querySelectorAll(".modes button").forEach(function (b) { b.addEventListener("click", function () { openMode(b.dataset.mode); }); });
     $("f-net").addEventListener("change", function () { state.net = this.value; drawMap(); drawList(); });
     $("f-search").addEventListener("input", function () { state.q = this.value; drawMap(); drawList(); });
     $("list").addEventListener("click", function (e) { var r = e.target.closest(".row"); if (r) selectStation(r.dataset.id); });
@@ -627,9 +651,12 @@
     $("x-export").addEventListener("click", exportFiles);
     $("x-merge").addEventListener("change", function () { if (this.files[0]) mergeFile(this.files[0]); this.value = ""; });
     window.addEventListener("beforeunload", function (e) { if (state.newDec.length && !storeGet(STORE_KEY)) { e.preventDefault(); e.returnValue = ""; } });
-    drawMap();
-    $("map").on("plotly_click", function (ev) { var p = ev.points && ev.points[0]; if (p && p.customdata) selectStation(p.customdata); });
-    setMode("lsm");
+    $("hc-lsm").textContent = STATIONS.filter(function (s) { return s.lsm; }).length + " selected stations";
+    $("hc-qc").textContent = STATIONS.length + " stations (" + STATIONS.filter(isSel).length + " selected)";
+    document.querySelectorAll(".home-card").forEach(function (b) { b.addEventListener("click", function () { openMode(b.dataset.mode); }); });
+    $("go-home").addEventListener("click", goHome);
+    window.addEventListener("hashchange", fromHash);
+    fromHash();
   }
   init();
 })();

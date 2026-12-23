@@ -109,3 +109,25 @@ table.dec button { font: inherit; font-size: 12px; border: 0; background: none; 
   .list { max-height: 220px; }
   .map { height: 260px; }
 }
+
+.top-right { display: flex; align-items: center; gap: 10px; }
+.top-right [hidden] { display: none; }
+.layout[hidden] { display: none; }
+.home { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
+.home[hidden] { display: none; }
+.home-inner { width: 100%; max-width: 980px; text-align: center; }
+.home-kicker { color: var(--accent); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; margin: 0 0 6px; }
+.home-title { font-size: 30px; margin: 0 0 26px; }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+.home-card {
+  font: inherit; color: var(--ink); text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 10px; padding: 30px 28px 26px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(20,40,70,.06); transition: border-color .15s, box-shadow .15s, transform .15s; min-height: 250px;
+}
+.home-card:hover, .home-card:focus-visible { border-color: var(--accent); box-shadow: 0 6px 20px rgba(31,95,191,.14); transform: translateY(-2px); outline: none; }
+.hc-name { font-size: 28px; font-weight: 700; color: var(--accent); }
+.hc-count { font-size: 14px; color: var(--muted); font-weight: 600; }
+.hc-text { font-size: 15px; line-height: 1.5; flex: 1; }
+.hc-go { font-weight: 600; color: var(--accent); }
+.home-foot { margin-top: 22px; }
