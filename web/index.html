@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISMN reference soil moisture</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>ISMN reference soil moisture</h1>
+    <span id="built" class="muted"></span>
+  </div>
+  <nav class="modes" role="tablist" aria-label="Mode">
+    <button role="tab" id="tab-lsm" data-mode="lsm" aria-selected="true">LSM mode</button>
+    <button role="tab" id="tab-qc" data-mode="qc" aria-selected="false">QAQC mode</button>
+  </nav>
+</header>
+
+<main class="layout">
+  <aside class="side">
+    <div class="filters">
+      <label>Network
+        <select id="f-net"><option value="">All networks</option></select>
+      </label>
+      <label>Station
+        <input id="f-search" type="search" placeholder="name or network" autocomplete="off">
+      </label>
+    </div>
+    <div id="map" class="map"></div>
+    <div id="map-legend" class="legend"></div>
+    <div class="list-head"><span id="list-count"></span></div>
+    <div id="list" class="list" role="listbox" aria-label="Stations"></div>
+  </aside>
+
+  <section class="content">
+    <div id="empty" class="empty">
+      <h2 id="empty-title">Pick a station on the map or in the list</h2>
+      <p id="empty-text"></p>
+    </div>
+
+    <div id="station" hidden>
+      <div class="st-head">
+        <div>
+          <h2 id="st-name"></h2>
+          <div id="st-sub" class="muted"></div>
+        </div>
+        <div id="st-badges" class="badges"></div>
+      </div>
+      <dl id="st-facts" class="facts"></dl>
+
+      <!-- LSM mode -->
+      <div id="lsm-view" hidden>
+        <div class="toolbar">
+          <label class="check"><input type="checkbox" id="lsm-fill" checked> Include gap-filled days</label>
+          <button id="lsm-csv" class="btn">Download CSV</button>
+        </div>
+        <div id="lsm-surface" class="panel"></div>
+        <div id="lsm-rz" class="panel"></div>
+        <p id="lsm-note" class="note"></p>
+      </div>
+
+      <!-- QAQC mode -->
+      <div id="qc-view" hidden>
+        <div class="toolbar">
+          <label class="check"><input type="checkbox" id="qc-raw" checked> Raw</label>
+          <label class="check"><input type="checkbox" id="qc-st" checked> Soil T</label>
+          <label class="check"><input type="checkbox" id="qc-frozen" checked> Frozen shading</label>
+          <label class="check"><input type="checkbox" id="qc-dec" checked> Decisions</label>
+          <span class="spacer"></span>
+          <button id="qc-select" class="btn" aria-pressed="false">Select a period on a chart</button>
+        </div>
+        <div id="qc-legend" class="legend"></div>
+        <div id="qc-panels"></div>
+
+        <section class="annot" aria-label="Annotation">
+          <h3>Annotate this station</h3>
+          <div class="annot-form">
+            <label>Action
+              <select id="a-action">
+                <option>DELETE</option><option>RESTORE</option><option>SET_PERIOD</option>
+                <option>ACCEPT</option><option>EXCLUDE_STATION</option><option>ADD_DEPTH</option><option>DROP_DEPTH</option>
+              </select>
+            </label>
+            <label>Depth (cm)<select id="a-depth"></select></label>
+            <label>From<input id="a-from" type="date"></label>
+            <label>To<input id="a-to" type="date"></label>
+            <label class="wide">Comment<input id="a-comment" type="text" placeholder="what you see"></label>
+            <label>Reviewer<input id="a-reviewer" type="text" size="6"></label>
+            <button id="a-add" class="btn primary">Add</button>
+          </div>
+          <p id="a-msg" class="note" aria-live="polite"></p>
+          <table class="dec">
+            <thead><tr><th>Table</th><th>Action</th><th>Depth</th><th>From</th><th>To</th><th>Comment</th><th>Reviewer</th><th></th></tr></thead>
+            <tbody id="dec-body"></tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="bottom">
+  <div id="export-bar" hidden>
+    <span id="new-count"></span>
+    <button id="x-export" class="btn primary">Export decision files</button>
+    <label class="btn file">Merge a reviewer file<input id="x-merge" type="file" accept=".csv"></label>
+  </div>
+  <span class="muted">Data: International Soil Moisture Network (ISMN), QAQC by sm_qc.</span>
+</footer>
+
+<script src="vendor/plotly-2.35.2.min.js"></script>
+<script src="vendor/world_topojson.js"></script>
+<script>window.ISMN = {data: {lsm: {}, qc: {}}, add: function (k, id, o) { this.data[k][id] = o; }};</script>
+<script src="data/stations.js"></script>
+<script src="data/decisions.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

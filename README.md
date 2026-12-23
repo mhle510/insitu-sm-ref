@@ -1,0 +1,69 @@
+# ISMN reference soil moisture dashboard
+
+An offline dashboard for the QAQC'd ISMN soil moisture dataset (`ismn_ref_global_v1`), built for
+land surface model (LSM) soil moisture evaluation.
+
+Author: Hung Le
+
+## Modes
+
+| Mode | Stations | What it shows |
+|---|---|---|
+| **LSM mode** | selected reference stations only | QAQC soil moisture (`sm_qaqc`): surface (5 cm) and root zone; native only or native + gap-filled; CSV download |
+| **QAQC mode** | every station (selected: blue, not selected: grey) | every depth: raw data, what the QAQC removed and why, gap-filled days, soil temperature, frozen periods, algorithm period, sensor changes, trend and layer tests, expert decisions; annotation and export of the decision tables |
+
+Root zone (LSM mode): `0.1 × L1 + 0.3 × L2 + 0.6 × L3`, with L1 from 5 or 10 cm, L2 from 20, 10 or 15 cm and
+L3 from 50, 30 or 20 cm. Each depth fills one layer only (L1 first, then L3, then L2). Stations without three
+different depths have no root zone. A root-zone day needs a value at all three layers.
+
+## Build and open
+
+The page reads small data files made by one Python script (Python 3.8+, numpy, pandas):
+
+```bash
+python3 build/build_dashboard.py \
+    --product          products/ismn_ref_global_v1 \
+    --pipeline         products/station_record_global_v1 \
+    --decisions-v1     products/station_record_v1/review/decisions.csv \
+    --decisions-global products/station_record_global_v1/review/decisions.csv
+```
+
+This writes `web/data/`. Copy the whole `web/` folder (or a zip of it) to any computer and open
+`web/index.html` in a browser. No installation, no server and no internet connection are needed.
+
+| Option | Meaning |
+|---|---|
+| `--product` | ismn_ref product folder (required) |
+| `--pipeline` | sm_qc station_record folder: algorithm period, trend and layer tests, sensor changes (optional) |
+| `--decisions-v1`, `--decisions-global` | expert decision tables, shown on the charts and kept in the export (optional) |
+| `--networks` | only these networks, comma separated |
+| `--start`, `--end` | days written (default 2001-01-01 to 2025-12-31) |
+| `--out` | output folder (default `web/data`) |
+
+## Annotating (QAQC mode)
+
+1. Pick a station. Press **Select a period on a chart** and drag across the depth you want: the dates and the
+   depth go into the form. Or type them.
+2. Choose the action (DELETE, RESTORE, SET_PERIOD, ACCEPT, EXCLUDE_STATION, ADD_DEPTH, DROP_DEPTH), write a
+   comment and your initials, press **Add**. New rows show dashed on the charts and yellow in the table.
+3. **Export decision files** writes `decisions_v1.csv` (stations of the NLDAS-3 review) and/or
+   `decisions_global.csv` (all other stations): the full tables, existing rows kept, new rows added. Copy them
+   into the review folders of the pipeline and rerun it.
+
+New rows are kept in this browser until exported. **Merge a reviewer file** adds rows from another reviewer's
+CSV (columns `station_id, action, depth_cm, from, to, comment, reviewer, date_reviewed`).
+
+## Files
+
+```
+build/build_dashboard.py   makes web/data from the products
+web/index.html, app.js, app.css
+web/vendor/                plotly.js 2.35.2 and map outlines (sane-topojson), MIT licence
+web/data/                  made by the build (not in git)
+docs/data_spec.md          what each data file holds
+```
+
+## Planned
+
+Upload mode (one station, the same QAQC run on a user's file, as a container run locally), precipitation
+(IMERG or NLDAS-3) and API, SMAP and ESA CCI soil moisture at the stations.
