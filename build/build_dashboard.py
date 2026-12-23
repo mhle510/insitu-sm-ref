@@ -84,9 +84,19 @@ def ints(a, scale):
 
 
 def read_csv_opt(path, **kw):
-    if path and os.path.exists(path):
-        return pd.read_csv(path, **kw)
+    """Table, or None when the file is missing or empty."""
+    if path and os.path.exists(path) and os.path.getsize(path) > 0:
+        try:
+            return pd.read_csv(path, **kw)
+        except pd.errors.EmptyDataError:
+            return None
     return None
+
+
+def read_many(files, **kw):
+    """Concatenate the non-empty files; None when there is nothing to read."""
+    parts = [t for t in (read_csv_opt(f, **kw) for f in files) if t is not None and not t.empty]
+    return pd.concat(parts, ignore_index=True) if parts else None
 
 
 def rz_layers(depths):
@@ -218,8 +228,8 @@ def main():
         bfiles = glob.glob(os.path.join(Q, "2_period", "qc_period", "*", "triage_breaks.csv"))
         if not bfiles and os.path.exists(os.path.join(Q, "triage_breaks_all.csv")):
             bfiles = [os.path.join(Q, "triage_breaks_all.csv")]
-        if bfiles:
-            breaks = pd.concat([pd.read_csv(f, dtype=str, keep_default_na=False) for f in bfiles])
+        breaks = read_many(bfiles, dtype=str, keep_default_na=False)
+        if breaks is not None:
             breaks = breaks[(breaks.station_id != "station_id") & (breaks.accepted.str.upper() == "TRUE")]
         for nm, x in (("candidates", cand), ("homog", homog), ("coupling", coup), ("sensor changes", breaks)):
             log(f"  pipeline {nm}: {'found' if x is not None else 'not found'}")
@@ -252,7 +262,9 @@ def main():
             files = sorted(glob.glob(os.path.join(P, f"depth_{d:03d}cm", f"depth_{d:03d}cm_*.csv")))
             if not files:
                 continue
-            x = pd.concat([pd.read_csv(f, usecols=lambda c: c in cols, dtype={"site_id": str, "date": str}) for f in files])
+            x = read_many(files, usecols=lambda c: c in cols, dtype={"site_id": str, "date": str})
+            if x is None:
+                continue
             x = x[x.site_id.isin(site2id)]
             if x.empty:
                 continue
@@ -273,8 +285,8 @@ def main():
 
         other = {}
         ofiles = sorted(glob.glob(os.path.join(P, "other_depths", "other_depths_*.csv")))
-        if ofiles:
-            o = pd.concat([pd.read_csv(f, dtype={"site_id": str, "date": str}) for f in ofiles])
+        o = read_many(ofiles, dtype={"site_id": str, "date": str})
+        if o is not None:
             o = o[o.site_id.isin(site2id)]
             o["i"] = day_index(o.date, start)
             o = o[(o.i >= 0) & (o.i < n_days)]
