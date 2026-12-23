@@ -76,3 +76,8 @@ Precipitation, API, SMAP or ESA CCI go in as further named series in the station
 `refs/ismn_acknowledgement.txt`. Each reference is `{text, doi, url}`; `ismn` lists the ISMN papers with
 Dorigo et al. (2021) first; `net` is keyed by the network name of the bibtex note (`Network: SCAN`), matched to
 the station's network without regard to case.
+
+## Gap-fill method
+
+`fill` entries are `[day index, sm x 1000, method]`; method 1 = Daily average replacement (DAR), 2 = Linear
+interpolation, 0 = not in the export (older exports without the `fill_method` column).

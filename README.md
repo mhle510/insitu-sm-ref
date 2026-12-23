@@ -74,6 +74,7 @@ web/index.html, app.js, app.css
 web/vendor/                plotly.js 2.35.2 and map outlines (sane-topojson), MIT licence
 web/data/                  made by the build (not in git)
 docs/data_spec.md          what each data file holds
+docs/glossary.md           the terms used everywhere (stages, flags, actions, reasons)
 ```
 
 ## Planned

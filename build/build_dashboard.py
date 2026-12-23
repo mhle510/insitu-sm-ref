@@ -279,7 +279,8 @@ def main():
 
     # ---- daily data: one pass per depth, kept per station in a temp folder -----------
     tmp = tempfile.mkdtemp(prefix="ismn_dash_")
-    cols = ["site_id", "date", "sm_raw", "sm_qaqc", "sm_flag", "auto_flag", "st_raw"]
+    cols = ["site_id", "date", "sm_raw", "sm_qaqc", "sm_flag", "fill_method", "auto_flag", "st_raw"]
+    FILL_M = {"DAR": 1, "linear": 2}   # 0 = method not in this export
     span = {}  # station_id -> [first, last] day index with data
     try:
         for d in STD_DEPTHS:
@@ -298,11 +299,12 @@ def main():
                 x[c] = num(x[c])
             for c in ("sm_flag", "auto_flag"):
                 x[c] = num(x[c]).fillna(-1).astype(int)
+            x["m"] = x["fill_method"].map(FILL_M).fillna(0).astype(int) if "fill_method" in x else 0
             for sid, g in x.groupby("site_id"):
                 st = site2id[sid]
                 i = g.i.to_numpy()
                 np.savez(os.path.join(tmp, f"{safe_name(st)}__{d}.npz"), i=i, raw=g.sm_raw.to_numpy(),
-                         qc=g.sm_qaqc.to_numpy(), f=g.sm_flag.to_numpy(), a=g.auto_flag.to_numpy(), st=g.st_raw.to_numpy())
+                         qc=g.sm_qaqc.to_numpy(), f=g.sm_flag.to_numpy(), a=g.auto_flag.to_numpy(), m=g.m.to_numpy(), st=g.st_raw.to_numpy())
                 s = span.setdefault(st, [i.min(), i.max()])
                 s[0], s[1] = min(s[0], i.min()), max(s[1], i.max())
             log(f"  depth {d:3d} cm: {len(x):>9} rows, {x.site_id.nunique()} stations")
@@ -372,7 +374,7 @@ def main():
                 z = np.load(fz)
                 j = z["i"] - i0
                 arr = {k: np.full(n, np.nan) for k in ("raw", "qc", "st")}
-                fl = {k: np.full(n, -1, dtype=int) for k in ("f", "a")}
+                fl = {k: np.full(n, -1, dtype=int) for k in ("f", "a", "m")}
                 for k in arr:
                     arr[k][j] = z[k]
                 for k in fl:
@@ -383,7 +385,7 @@ def main():
             qd = []
             for d, (arr, fl) in series.items():
                 inf = dep_info.get((st, str(d)))
-                fill = [[int(k), int(round(arr["qc"][k] * 1000))] for k in np.where(np.isin(fl["f"], list(FILL_CODES)))[0]
+                fill = [[int(k), int(round(arr["qc"][k] * 1000)), int(max(fl["m"][k], 0))] for k in np.where(np.isin(fl["f"], list(FILL_CODES)))[0]
                         if not np.isnan(arr["qc"][k])]
                 qd.append({
                     "d": d, "dc": getattr(inf, "depth_cm", "") if inf is not None else "",

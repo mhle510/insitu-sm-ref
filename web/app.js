@@ -27,48 +27,48 @@
            del: "rgba(214,39,40,0.16)", res: "rgba(46,125,50,0.16)", per: "#6a1b9a"};
 
   // reasons for an annotation (written to the "reason" column)
+  // reasons for an annotation: cause and condition codes of Siad (2026), Table 4
   var WHY = [
-    ["Range", [["out_of_range_low", "Below a plausible minimum"], ["out_of_range_high", "Above a plausible maximum"]]],
-    ["Odd behaviour", [["spike", "Spike: jump and return"], ["step_change", "Sudden level shift, no rain"],
-      ["flatline", "Stuck / constant value"], ["noise", "Too noisy"], ["implausible_dynamics", "Rise or fall too fast"],
-      ["no_response_to_rain", "No response to rain"]]],
-    ["Soil and weather", [["frozen_soil", "Frozen soil"], ["snow_influence", "Snow affects the reading"],
-      ["saturation_ponding", "Standing water / saturation"], ["dryout_decoupling", "Sensor lost contact with soil (cracks, air gap)"]]],
-    ["Sensor or site", [["sensor_failure", "Sensor failure"], ["sensor_change", "Sensor replaced: jump in the record"],
-      ["calibration_drift", "Slow drift"], ["maintenance_disturbance", "Site visit / disturbance"]]],
-    ["Other", [["good_confirmed", "Data look good"], ["suspect_unknown_cause", "Doubtful, cause unknown"], ["other", "Other (write a comment)"]]]
+    ["Series", [["spike", "Spike"], ["break", "Break"], ["stuck_plateau", "Plateau / stuck value"], ["noise", "Excess noise"],
+                ["below_sensor_limit", "Below sensor limit"], ["above_porosity", "Above porosity"]]],
+    ["Context", [["rise_without_rain", "Rise without rain"], ["rain_without_response", "Rain without response"],
+                 ["depth_order", "Depth sequence (depth order)"]]],
+    ["Condition", [["frozen_soil", "Frozen / near-frozen soil"], ["snow", "Snow"], ["settling", "Settling after installation"],
+                   ["maintenance", "Maintenance / site disturbance"]]],
+    ["Review", [["drift", "Suspected drift / calibration shift"], ["representativeness", "Limited representativeness"]]]
   ];
   var WHY_NAME = {}; WHY.forEach(function (g) { g[1].forEach(function (o) { WHY_NAME[o[0]] = o[1]; }); });
-  var ACTION_TEXT = {DELETE: "Remove these days", RESTORE: "Bring back days removed by the QAQC", SET_PERIOD: "Set the station period",
-                     ACCEPT: "Station is fine as it is", EXCLUDE_STATION: "Do not use this station",
-                     ADD_DEPTH: "Use this depth", DROP_DEPTH: "Do not use this depth"};
+  var ACTIONS = [["ACCEPT", "Accept"], ["DELETE", "Delete"], ["RESTORE", "Restore"], ["SET_PERIOD", "Set period"],
+                 ["ADD_DEPTH", "Add depth"], ["DROP_DEPTH", "Drop depth"], ["EXCLUDE_STATION", "Exclude station"], ["NOTE", "Add note"]];
+  var ACTION_NAME = {}; ACTIONS.forEach(function (a) { ACTION_NAME[a[0]] = a[1]; });
+  var NEEDS_REASON = {DELETE: 1, RESTORE: 1, SET_PERIOD: 1, DROP_DEPTH: 1, EXCLUDE_STATION: 1};
 
   // plain wording for the reasons written by the pipeline
   var STD_DEPTHS = "5, 10, 15, 20, 30, 50 or 100 cm";
   function plain(t) {
     t = String(t || "").trim();
-    var m;
+    var m, AQ = "Not selected by the autonomous QAQC (Stage 2): ";
     if (!t) return "";
-    if (t === "selected") return "Used";
-    if (t === "depth rule not met (< 3 standard depths or none >= 50 cm)") return "Not used: fewer than 3 sensor depths, or no sensor at 50 cm or deeper";
-    if (t === "no 5 cm") return "Not used: no sensor at 5 cm";
-    if (t === "no soil T at <= 10 cm") return "Not used: no soil temperature at 10 cm or shallower (needed to find frozen soil)";
-    if (/^no SM at a standard point depth/.test(t)) return "Not used: no sensor with data at " + STD_DEPTHS + " in 2001–2025";
-    if ((m = t.match(/longest period (\d+) year\(s\) < (\d+)/))) return "Not used: only " + m[1] + " year(s) of good data in a row; " + m[2] + " needed";
+    if (t === "selected") return "Selected";
+    if (t === "depth rule not met (< 3 standard depths or none >= 50 cm)") return "Not used: fewer than 3 standard depths, or none at 50 cm or deeper";
+    if (t === "no 5 cm") return "Not used: no point sensor at 5 cm";
+    if (t === "no soil T at <= 10 cm") return "Not used: no soil temperature at 10 cm or shallower (needed for Soil T QC and Frozen soil)";
+    if (/^no SM at a standard point depth/.test(t)) return "Not used: no point sensor with data at a standard depth (" + STD_DEPTHS + ")";
+    if ((m = t.match(/longest period (\d+) year\(s\) < (\d+)/))) return AQ + "longest consistent period " + m[1] + " year(s), " + m[2] + " needed";
     if ((m = t.match(/never >= 3 depths with one <= (\d+) cm and one >= (\d+) cm/)))
-      return "Not used: never 3 working depths at the same time, with one at " + m[1] + " cm or shallower and one at " + m[2] + " cm or deeper";
-    if (/no good warm season/.test(t)) return "Not used: no warm season with enough good data";
-    if (t === "excluded by expert review") return "Not used: removed after expert review";
-    if (t === "layer thicker than max_layer_thickness_cm") return "Not used: sensor measures a layer thicker than 5 cm";
-    if (t === "not one of the standard depths") return "Not used: not at " + STD_DEPTHS;
-    if (t === "network excluded (layer sensors)") return "Not used: this network has layer sensors";
-    if (t === "second native depth on the same standard depth") return "Not used: second sensor at the same depth";
-    if (t === "not selected by the algorithm") return "Not used: not chosen by the automatic QAQC";
-    if (t === "dropped by expert") return "Not used: removed after expert review";
-    if (t === "no value inside the period") return "Not used: no data in the station period";
-    if (t === "station not selected") return "Station not used";
-    if (t === "not a soil depth") return "Not used: not a soil depth";
-    return t.replace(/^automatic QAQC: /, "Not used: ");
+      return AQ + "never 3 depths at the same time with one at " + m[1] + " cm or shallower and one at " + m[2] + " cm or deeper";
+    if (/no good warm season/.test(t)) return AQ + "no warm season with enough data";
+    if (t === "excluded by expert review") return "Excluded by expert review (Stage 4)";
+    if (t === "layer thicker than max_layer_thickness_cm") return "Layer sensor: raw data only";
+    if (t === "not one of the standard depths") return "Point sensor, not at a standard depth: raw data only";
+    if (t === "network excluded (layer sensors)") return "Layer sensor network: raw data only";
+    if (t === "second native depth on the same standard depth") return "Second sensor at the same standard depth: raw data only";
+    if (t === "not selected by the algorithm") return "Not selected by the autonomous QAQC (Stage 2)";
+    if (t === "dropped by expert") return "Dropped by expert review (Stage 4)";
+    if (t === "no value inside the period") return "No data in the final selected period";
+    if (t === "station not selected") return "Station not selected";
+    if (t === "not a soil depth") return "Not a soil depth: raw data only";
+    return t.replace(/^automatic QAQC: /, AQ);
   }
 
   var state = {mode: "lsm", net: "", q: "", id: null, newDec: loadNew(), selecting: false, mapRev: 0};
@@ -211,8 +211,21 @@
     if (!state.net || !list.length) return {lon: [-180, 180], lat: [-60, 85]};
     var lo = list.map(function (s) { return s.lon; }), la = list.map(function (s) { return s.lat; });
     var x0 = Math.min.apply(null, lo), x1 = Math.max.apply(null, lo), y0 = Math.min.apply(null, la), y1 = Math.max.apply(null, la);
-    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(8, (x1 - x0) * 1.3), h = Math.max(6, (y1 - y0) * 1.3);
+    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(24, (x1 - x0) * 1.5), h = Math.max(16, (y1 - y0) * 1.5);
     return {lon: [Math.max(-180, cx - w / 2), Math.min(180, cx + w / 2)], lat: [Math.max(-89, cy - h / 2), Math.min(89, cy + h / 2)]};
+  }
+  function mapZoomed() {
+    var g = $("map")._fullLayout && $("map")._fullLayout.geo;
+    if (!g) return !!state.net;
+    var lon = g.lonaxis && g.lonaxis.range ? Math.abs(g.lonaxis.range[1] - g.lonaxis.range[0]) : 360;
+    return (g.projection && g.projection.scale >= 2.5) || lon <= 150;
+  }
+  function labelsOn() { return state.labels != null ? state.labels : !!state.net; }
+  function updateLabels() {
+    var want = mapZoomed();
+    if (want === state.labels) return;
+    state.labels = want;
+    Plotly.restyle("map", {visible: want}, [0]);
   }
   function drawMap() {
     var list = filtered().filter(function (s) { return s.lat != null && s.lon != null; });
@@ -223,7 +236,7 @@
               customdata: sub.map(function (s) { return s.id; }),
               text: sub.map(function (s) {
                 return "<b>" + esc(s.name) + "</b> (" + esc(s.net) + ")<br>" +
-                       (isSel(s) ? "used " + esc(s.p0) + " to " + esc(s.p1) : esc(plain(s.why)));
+                       (isSel(s) ? "selected " + esc(s.p0) + " to " + esc(s.p1) : esc(plain(s.why)));
               }),
               hovertemplate: "%{text}<extra></extra>",
               marker: {color: color, size: size, opacity: op, line: {width: 0.5, color: "rgba(255,255,255,0.8)"}}};
@@ -238,6 +251,9 @@
       h.marker.line = {width: 2.5, color: C.here}; h.hoverinfo = "skip"; h.hovertemplate = null;
       traces.push(h);
     }
+    var CN = window.ISMN_COUNTRIES || {}, codes = Object.keys(CN);
+    traces.unshift({type: "scattergeo", locationmode: "ISO-3", locations: codes, text: codes.map(function (k) { return CN[k]; }),
+                    mode: "text", textfont: {size: 10, color: "#6b7785"}, hoverinfo: "skip", visible: labelsOn(), name: "countries"});
     var v = mapView(list), rev = state.mode + "|" + state.net + "|" + state.mapRev;   // same rev = keep the user's zoom
     var layout = {
       margin: {l: 0, r: 0, t: 0, b: 0}, showlegend: false, paper_bgcolor: "#fff", uirevision: rev,
@@ -248,7 +264,7 @@
     Plotly.react("map", traces, layout, {displaylogo: false, responsive: true, scrollZoom: true,
                                           modeBarButtons: [["zoomInGeo", "zoomOutGeo"]]});
     var leg = state.mode === "qc"
-      ? '<span><i style="background:' + C.sel + '"></i>used</span><span><i style="background:' + C.nosel + '"></i>not used (hover for the reason)</span>' +
+      ? '<span><i style="background:' + C.sel + '"></i>selected</span><span><i style="background:' + C.nosel + '"></i>not selected (hover for the reason)</span>' +
         '<span><i style="background:' + C.ann + '"></i>your annotations</span>'
       : '<span><i style="background:' + C.sel + '"></i>selected reference stations</span>';
     $("map-legend").innerHTML = leg;
@@ -260,7 +276,7 @@
       return a.net < b.net ? -1 : a.net > b.net ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
     });
     var nSel = list.filter(isSel).length, ann = state.mode === "qc" ? annotated() : {};
-    $("list-count").textContent = list.length + " stations" + (state.mode === "qc" ? " (" + nSel + " used)" : "");
+    $("list-count").textContent = list.length + " stations" + (state.mode === "qc" ? " (" + nSel + " selected)" : "");
     var html = [];
     list.forEach(function (s) {
       html.push('<div class="row" role="option" data-id="' + esc(s.id) + '" aria-selected="' + (s.id === state.id) + '">' +
@@ -286,25 +302,25 @@
     $("st-sub").textContent = s.net + "  ·  " + (s.lat != null ? s.lat.toFixed(3) + ", " + s.lon.toFixed(3) : "") +
                               (s.elev && s.elev !== "NA" ? "  ·  " + s.elev + " m" : "") + "  ·  " + s.id;
     var b = [], rd = reviewDate(s);
-    if (state.mode === "qc") b.push(isSel(s) ? '<span class="badge sel">used</span>' : '<span class="badge no">not used</span>');
+    if (state.mode === "qc") b.push(isSel(s) ? '<span class="badge sel">selected</span>' : '<span class="badge no">not selected</span>');
     if (rd) b.push('<span class="badge">Reviewed: ' + esc(rd) + "</span>");
     if (s.dense) b.push('<span class="badge">dense network</span>');
     $("st-badges").innerHTML = b.join("");
     var f = [];
     function row(k, v) { if (v) f.push("<dt>" + esc(k) + "</dt><dd>" + v + "</dd>"); }
-    if (isSel(s)) row("Station period", esc(s.p0 + " to " + s.p1));
-    else row("Why not used", esc(plain(s.why)));
-    row("Depths used", s.dsel.length ? esc(s.dsel.join(", ")) + " cm" : "");
+    if (isSel(s)) row("Final selected period", esc(s.p0 + " to " + s.p1));
+    else row("Why not selected", esc(plain(s.why)));
+    row("Final selected depths", s.dsel.length ? esc(s.dsel.join(", ")) + " cm" : "");
     row("Depths at the station", s.dall.length ? esc(s.dall.join(", ")) + " cm" : "");
     if (state.mode === "lsm") {
       row("Root zone", s.rz ? "0.1 × " + s.rz[0] + " + 0.3 × " + s.rz[1] + " + 0.6 × " + s.rz[2] + " cm"
                             : "not available (needs three different depths)");
     } else {
-      if (s.algo) row("Automatic QAQC proposed", esc(s.algo.status === "candidate"
+      if (s.algo) row("Autonomous selected period", esc(s.algo.status === "candidate"
         ? s.algo.y0 + " to " + s.algo.y1 + ", depths " + s.algo.depths.split(";").join(", ") + " cm"
         : plain(s.algo.why || s.algo.status)));
-      row("Expert review", esc(s.review.split(";").join(", ")));
-      if (s.nother) row("Other sensors", s.nother + " (not at a standard depth or a layer sensor; raw data only)");
+      row("Expert review (Stage 4)", esc(s.review.split(";").map(function (a) { return ACTION_NAME[a.trim()] || a; }).join(", ")));
+      if (s.nother) row("Other sensors", s.nother + " (layer sensors or point sensors not at a standard depth; raw data only)");
     }
     $("st-facts").innerHTML = f.join("");
     drawRefs(s);
@@ -436,120 +452,194 @@
     return out;
   }
 
+  // ---------- QAQC panel: chart (lines) + strip (periods, removals by stage) ----------
+  // terms follow the workflow: Stage 1 Daily clean, Stage 2 Consistent period, Stage 3 Checks,
+  // Stage 4 Expert review, Stage 5 Gap filling, Stage 6 Product
+  var STAGE1 = [[1, "Range", "#d62728"], [2, "Stuck sensor", "#ff7f0e"], [3, "Soil T QC", "#9467bd"],
+                [4, "Frozen soil", "#b5d4f4"]];                       // 4 is a condition: pale
+  var STAGE2 = [[6, "Sensor shift", "#8c564b"], [34, "Spike", "#e377c2"]];
+  var FILLM = [[1, "Daily average replacement (DAR)", "#17a2b8"], [2, "Linear interpolation", "#7f77dd"],
+               [0, "Gap-filled (method not in this export)", "#6b7785"]];
+  var P_AUTO = "#ef9f27", P_FINAL = "#4f8f2a", DEL = "#e24b4a", RES = "#2e7d32";
+  var ROWS = ["Autonomous", "Final", "Stage 1", "Stage 2", "Stage 4"];   // top to bottom
+  function rowY(name) { return ROWS.length - 1 - ROWS.indexOf(name) + 0.5; }
+
+  function autoDepths(s) { return s.algo && s.algo.status === "candidate" ? String(s.algo.depths).split(";").map(Number) : []; }
+
   function renderQC() {
     var s = qcCurrent.s, d = qcCurrent.d;
     var x = dates(d.t0, d.n);
-    var showRaw = $("qc-raw").checked, showSt = $("qc-st").checked, showFz = $("qc-frozen").checked, showDec = $("qc-dec").checked;
+    var showRaw = $("qc-raw").checked, showSt = $("qc-st").checked;
     purgeQC();
     var host = $("qc-panels"); host.innerHTML = "";
-    var dec = showDec ? decisionsFor(s.id) : [];
-    var algo = s.algo && s.algo.status === "candidate" ? [s.algo.y0 + "-01-01", s.algo.y1 + "-12-31"] : null;
+    var dec = decisionsFor(s.id);
+    var autoD = autoDepths(s);
+    var autoP = s.algo && s.algo.status === "candidate" ? [s.algo.y0 + "-01-01", s.algo.y1 + "-12-31"] : null;
+    var finP = isSel(s) && s.p0 ? [s.p0, s.p1] : null;
 
-    function decShapes(depth) {
-      var sh = [];
-      dec.forEach(function (e) {
-        var r = e.row, a = r.action, dd = r.depth_cm ? parseFloat(r.depth_cm) : null;
-        var dash = e.isNew ? "dash" : "solid";
-        if ((a === "DELETE" || a === "RESTORE") && (dd == null || dd === depth)) {
-          var f = r.from || s.p0 || X_RANGE[0], t = r.to || s.p1 || X_RANGE[1];
-          sh.push({type: "rect", xref: "x", yref: "paper", x0: f, x1: t, y0: 0, y1: 1, layer: "below",
-                   fillcolor: a === "DELETE" ? C.del : C.res, line: {width: e.isNew ? 1.5 : 0, dash: dash,
-                   color: a === "DELETE" ? "#d62728" : "#2e7d32"}});
-        } else if (a === "SET_PERIOD" && r.from && r.to) {
-          [r.from, r.to].forEach(function (v) {
-            sh.push({type: "line", xref: "x", yref: "paper", x0: v, x1: v, y0: 0, y1: 1,
-                     line: {color: C.per, width: 1.5, dash: e.isNew ? "dash" : "dot"}});
-          });
-        }
-      });
-      return sh;
+    function stripTrace(row, mask, name, color, opacity) {        // a bar in one strip row where mask is true
+      var y = mask.map(function (m) { return m ? rowY(row) : null; });
+      if (!y.some(function (v) { return v != null; })) return null;
+      return {x: x, y: y, yaxis: "y3", type: "scatter", mode: "lines+markers", name: name, connectgaps: false,
+              line: {color: color, width: 9}, marker: {color: color, size: 9, symbol: "square", opacity: opacity || 1},
+              opacity: opacity || 1, hovertemplate: row + ": " + name + "<extra></extra>"};
     }
-
-    function addPanel(key, head, traces, shapes, top, hasSt) {
+    function periodTrace(row, p, color, name, dash) {
+      return {x: [p[0], p[1]], y: [rowY(row), rowY(row)], yaxis: "y3", type: "scatter", mode: "lines", name: name,
+              line: {color: color, width: 9, dash: dash || "solid"}, hovertemplate: name + ": " + p[0] + " to " + p[1] + "<extra></extra>"};
+    }
+    function layout(top, hasSt, strip) {
+      var l = baseLayout(null, "SM (m³/m³)", top, {y2: hasSt});
+      l.yaxis.domain = strip ? [0.33, 1] : [0, 1];
+      if (l.yaxis2) l.yaxis2.domain = l.yaxis.domain;
+      if (strip) l.yaxis3 = {domain: [0, 0.27], range: [0, ROWS.length], fixedrange: true, showgrid: false, zeroline: false,
+                             tickvals: ROWS.map(rowY), ticktext: ROWS, tickfont: {size: 10}, showline: false};
+      l.margin.b = 24; l.margin.l = 84;
+      l.dragmode = state.selecting ? "select" : "zoom";
+      l.selectdirection = "h";
+      return l;
+    }
+    function addPanel(key, head, traces, l, h) {
       var wrap = document.createElement("div");
       wrap.className = "qcpanel";
       wrap.innerHTML = '<div class="ph">' + head + "</div>";
       var div = document.createElement("div");
       div.className = "plot"; div.id = "qc-p-" + key; div.dataset.depth = key;
+      if (h) div.style.height = h + "px";
       wrap.appendChild(div); host.appendChild(wrap);
-      var l = baseLayout(null, "SM (m³/m³)", top, {y2: hasSt});
-      l.shapes = shapes;
-      l.dragmode = state.selecting ? "select" : "zoom";
-      l.selectdirection = "h";
       Plotly.newPlot(div, traces, l, PLOT_CFG);
       qcDivs.push(div.id);
       div.on("plotly_relayout", function (ev) { onSelect(div, ev); });
     }
+    function pct(k, n) { return n ? (100 * k / n).toFixed(k && 100 * k / n < 1 ? 1 : 0) + "%" : "–"; }
 
-    var todo = [];   // [depth for sorting, draw function]
+    var todo = [];
     d.depths.forEach(function (q) { todo.push([q.d, function () {
       var raw = scale(q.raw, 1000), f = unrle(q.f, d.n), a = unrle(q.a, d.n), st = scale(q.st, 10);
       var clip = raw.map(function (v) { return v == null ? null : Math.max(0, Math.min(1, v)); });
       var fin = raw.map(function (v, i) { return f[i] === 0 ? v : null; });
+      var why = a.map(function (c, i) {
+        var r = STAGE1.concat(STAGE2).filter(function (z) { return z[0] === c; })[0];
+        if (f[i] === 8) return "Stage 4: Delete";
+        return r ? (c === 6 || c === 34 ? "Stage 2: " : "Stage 1: ") + r[1] : (f[i] === 0 ? "final" : "");
+      });
       var tr = [];
-      if (showRaw) tr.push({x: x, y: clip, type: "scatter", mode: "lines", line: {color: C.raw, width: 0.8}, name: "raw",
-                            hovertemplate: "raw %{y:.3f}<extra></extra>"});
-      tr.push({x: x, y: fin, type: "scatter", mode: "lines", line: {color: C.final, width: 1.3}, name: "final", connectgaps: false,
+      if (showRaw) tr.push({x: x, y: clip, text: why, type: "scatter", mode: "lines", line: {color: "#bdbdbd", width: 0.9}, name: "Raw",
+                            hovertemplate: "raw %{y:.3f} · %{text}<extra></extra>"});
+      tr.push({x: x, y: fin, type: "scatter", mode: "lines", line: {color: C.final, width: 1.4}, name: "Final", connectgaps: false,
                hovertemplate: "final %{y:.3f}<extra></extra>"});
-      REASONS.forEach(function (rs) {
-        var y = clip.map(function (v, i) { return f[i] === rs[0] ? v : null; });
-        if (y.some(function (v) { return v != null; }))
-          tr.push({x: x, y: y, type: "scatter", mode: "markers", name: rs[1], marker: {color: rs[2], size: 4, symbol: "x-thin",
-                   line: {width: 1.2, color: rs[2]}}, hovertemplate: rs[1] + " %{y:.3f}<extra></extra>"});
+      var nFill = [0, 0, 0];
+      FILLM.forEach(function (m) {
+        var fy = new Array(d.n).fill(null), any = false;
+        q.fill.forEach(function (p) { if ((p[2] || 0) === m[0]) { fy[p[0]] = p[1] / 1000; any = true; nFill[m[0]]++; } });
+        if (any) tr.push({x: x, y: fy, type: "scatter", mode: "markers", name: m[1],
+                          marker: {color: m[2], size: 5, symbol: "triangle-up"}, hovertemplate: m[1] + " %{y:.3f}<extra></extra>"});
       });
-      if (q.fill.length) {
-        var fy = new Array(d.n).fill(null);
-        q.fill.forEach(function (p) { fy[p[0]] = p[1] / 1000; });
-        tr.push({x: x, y: fy, type: "scatter", mode: "markers", name: "gap-filled",
-                 marker: {color: C.fill, size: 4, symbol: "triangle-up"}, hovertemplate: "filled %{y:.3f}<extra></extra>"});
-      }
       var hasSt = showSt && st.some(function (v) { return v != null; });
-      if (hasSt) tr.push({x: x, y: st, yaxis: "y2", type: "scatter", mode: "lines", line: {color: C.st, width: 0.9}, name: "soil T",
+      if (hasSt) tr.push({x: x, y: st, yaxis: "y2", type: "scatter", mode: "lines", line: {color: C.st, width: 0.9, dash: "dot"}, name: "Soil T",
                           hovertemplate: "soil T %{y:.1f} °C<extra></extra>"});
-      var sh = [];
-      if (algo) sh.push({type: "rect", xref: "x", yref: "paper", x0: algo[0], x1: algo[1], y0: 0, y1: 1, fillcolor: C.algo, line: {width: 0}, layer: "below"});
-      if (showFz) runs(x, a, function (c) { return c === 4; }).forEach(function (r) {
-        sh.push({type: "rect", xref: "x", yref: "paper", x0: r[0], x1: r[1], y0: 0, y1: 1, fillcolor: C.frozen, line: {width: 0}, layer: "below"});
+      // strip: periods
+      var isAuto = autoP && autoD.indexOf(q.d) >= 0, isFin = finP && s.dsel.indexOf(q.d) >= 0;
+      if (isAuto) tr.push(periodTrace("Autonomous", autoP, P_AUTO, "Autonomous selected period"));
+      if (isFin) tr.push(periodTrace("Final", finP, P_FINAL, "Final selected period"));
+      // strip: removals
+      STAGE1.forEach(function (z) { var t = stripTrace("Stage 1", a.map(function (c) { return c === z[0]; }), z[1], z[2]); if (t) tr.push(t); });
+      STAGE2.forEach(function (z) { var t = stripTrace("Stage 2", a.map(function (c) { return c === z[0]; }), z[1], z[2]); if (t) tr.push(t); });
+      var t8 = stripTrace("Stage 4", f.map(function (c) { return c === 8; }), "Delete", DEL); if (t8) tr.push(t8);
+      dec.forEach(function (e) {        // Restore rows, and your new annotations (dashed)
+        var r = e.row, dd = r.depth_cm ? parseFloat(r.depth_cm) : null;
+        if (dd != null && dd !== q.d) return;
+        var p = [r.from || (finP || [X_RANGE[0]])[0], r.to || (finP || [0, X_RANGE[1]])[1]];
+        if (r.action === "RESTORE") tr.push(periodTrace("Stage 4", p, RES, "Restore" + (e.isNew ? " (your new annotation)" : ""), e.isNew ? "dot" : "solid"));
+        else if (r.action === "DELETE" && e.isNew) tr.push(periodTrace("Stage 4", p, DEL, "Delete (your new annotation)", "dot"));
+        else if (r.action === "SET_PERIOD" && e.isNew && r.from && r.to) tr.push(periodTrace("Final", p, P_FINAL, "Set period (your new annotation)", "dot"));
       });
-      if (isSel(s) && s.p0) [s.p0, s.p1].forEach(function (v) {
-        sh.push({type: "line", xref: "x", yref: "paper", x0: v, x1: v, y0: 0, y1: 1, line: {color: "#2e7d32", width: 1.2, dash: "dash"}});
+      var sh = q.breaks.map(function (b) {
+        return {type: "line", xref: "x", yref: "y domain", x0: b, x1: b, y0: 0, y1: 1, line: {color: C.brk, width: 1.2, dash: "dash"}};
       });
-      q.breaks.forEach(function (b) {
-        sh.push({type: "line", xref: "x", yref: "paper", x0: b, x1: b, y0: 0, y1: 1, line: {color: C.brk, width: 1.2, dash: "dashdot"}});
-      });
-      sh = sh.concat(decShapes(q.d));
-      var bits = ["<b>" + q.d + " cm</b>"];
-      if (q.dc && String(q.dc) !== String(q.d)) bits.push('<span class="muted">sensor at ' + esc(q.dc) + " cm</span>");
-      bits.push('<span class="muted">' + esc(plain(q.dstatus || (s.dsel.indexOf(q.d) >= 0 ? "selected" : ""))) + "</span>");
-      if (q.homog) bits.push('<span class="muted">trend test: ' + esc(q.homog.class) + (q.homog.change && q.homog.change !== "NA" ? " (change " + esc(q.homog.change) + ")" : "") + "</span>");
-      if (q.coup) bits.push('<span class="muted">layer test: ' + esc(q.coup.text || q.coup.status) + "</span>");
-      if (q.breaks.length) bits.push('<span class="muted">sensor changes: ' + esc(q.breaks.join(", ")) + "</span>");
-      addPanel(String(q.d), bits.join(""), tr, sh, ymax([fin, clip]), hasSt);
+      // header
+      var nRaw = raw.filter(function (v) { return v != null; }).length;
+      var n1 = 0, n2 = 0, n4 = 0;
+      for (var i = 0; i < d.n; i++) {
+        if (raw[i] == null) continue;
+        if (a[i] >= 1 && a[i] <= 4) n1++; else if (a[i] === 6 || a[i] === 34) n2++;
+        if (f[i] === 8) n4++;
+      }
+      var nPer = 0;
+      if (isFin) { var i0 = x.indexOf(finP[0]), i1 = x.indexOf(finP[1]); i0 = i0 < 0 ? 0 : i0; i1 = i1 < 0 ? d.n - 1 : i1; nPer = i1 - i0 + 1; }
+      var changed = (!!isAuto !== !!isFin) || (isAuto && isFin && (autoP[0] !== finP[0] || autoP[1] !== finP[1]));
+      var l1 = ["<b>" + q.d + " cm</b>"];
+      if (q.dc && String(q.dc) !== String(q.d)) l1.push('<span class="muted">sensor at ' + esc(q.dc) + " cm</span>");
+      l1.push("<span>Autonomous: " + (isAuto ? "selected" : "not selected") + " · Final: " + (isFin ? "selected" : "not selected") +
+              (changed ? ' <span class="chg">changed by expert</span>' : "") + "</span>");
+      var c3 = [];
+      if (q.homog) c3.push("trend / step test: " + esc(homogText(q.homog)));
+      if (q.coup) c3.push("depth coupling: " + esc(coupText(q.coup)));
+      if (c3.length) l1.push('<span class="muted">Stage 3. Checks: ' + c3.join("; ") + "</span>");
+      if (q.breaks.length) l1.push('<span class="muted">Sensor shift date: ' + esc(q.breaks.join(", ")) + "</span>");
+      var nF = nFill[0] + nFill[1] + nFill[2];
+      var l2 = '<span class="muted">removed (of ' + nRaw + " days with data): Stage 1 " + pct(n1, nRaw) + " · Stage 2 " + pct(n2, nRaw) +
+               " · Stage 4 " + pct(n4, nRaw) + "</span>" + (isFin ? '<span class="muted">gap-filled (of the final selected period): ' + pct(nF, nPer) +
+               " (DAR " + pct(nFill[1], nPer) + ", linear " + pct(nFill[2], nPer) + (nFill[0] ? ", method not in this export " + pct(nFill[0], nPer) : "") + ")</span>" : "");
+      var l = layout(ymax([fin, clip]), hasSt, true); l.shapes = sh;
+      addPanel(String(q.d), '<div class="ph1">' + l1.join("") + '</div><div class="ph2">' + l2 + "</div>", tr, l, 330);
     }]); });
 
     (d.other || []).forEach(function (o, k) { todo.push([(parseFloat(o.from) + parseFloat(o.to)) / 2, function () {
       var raw = scale(o.raw, 1000), st = scale(o.st, 10);
       var clip = raw.map(function (v) { return v == null ? null : Math.max(0, Math.min(1, v)); });
-      var tr = [{x: x, y: clip, type: "scatter", mode: "lines", line: {color: "#5f6b78", width: 0.9}, name: "raw",
+      var tr = [{x: x, y: clip, type: "scatter", mode: "lines", line: {color: "#5f6b78", width: 0.9}, name: "Raw",
                  hovertemplate: "raw %{y:.3f}<extra></extra>"}];
       var hasSt = showSt && st.some(function (v) { return v != null; });
-      if (hasSt) tr.push({x: x, y: st, yaxis: "y2", type: "scatter", mode: "lines", line: {color: C.st, width: 0.9}, name: "soil T"});
+      if (hasSt) tr.push({x: x, y: st, yaxis: "y2", type: "scatter", mode: "lines", line: {color: C.st, width: 0.9, dash: "dot"}, name: "Soil T"});
       var lbl = o.from === o.to ? o.from + " cm" : o.from + "–" + o.to + " cm";
-      addPanel("o" + k, "<b>" + esc(lbl) + '</b><span class="muted">raw data only. ' + esc(plain(o.why)) + "</span>", tr, [], ymax([clip]), hasSt);
+      addPanel("o" + k, "<div class=\"ph1\"><b>" + esc(lbl) + '</b><span class="muted">' + esc(sensorText(o.why, o.from, o.to)) + "</span></div>",
+               tr, layout(ymax([clip]), hasSt, false), 220);
     }]); });
     todo.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (t) { t[1](); });
-
-    var leg = ['<span><i class="sq" style="background:' + C.final + '"></i>final (sm_qaqc)</span>'];
-    if (showRaw) leg.push('<span><i class="sq" style="background:' + C.raw + '"></i>raw</span>');
-    leg.push('<span><i style="background:' + C.fill + '"></i>gap-filled</span>');
-    REASONS.forEach(function (r) { leg.push('<span><i style="background:' + r[2] + '"></i>' + esc(r[1]) + "</span>"); });
-    if (showSt) leg.push('<span><i class="sq" style="background:' + C.st + '"></i>soil T</span>');
-    leg.push('<span><i class="sq" style="background:rgba(255,160,0,0.35)"></i>algorithm period</span>');
-    if (showFz) leg.push('<span><i class="sq" style="background:rgba(31,119,180,0.3)"></i>frozen</span>');
-    leg.push('<span style="color:#2e7d32">┆ selected period</span><span style="color:' + C.brk + '">┆ sensor change</span>');
-    if (showDec) leg.push('<span><i class="sq" style="background:rgba(214,39,40,0.4)"></i>DELETE</span><span><i class="sq" style="background:rgba(46,125,50,0.4)"></i>RESTORE</span><span style="color:' + C.per + '">┆ SET_PERIOD</span><span class="muted">(dashed = your new rows)</span>');
-    $("qc-legend").innerHTML = leg.join("");
+    drawQCLegend();
     syncX(qcDivs);
+  }
+
+  // Stage 3. Checks: coupling text from the pipeline ("flagged: wavelet,granger?; (jump)") in words
+  var COUP = {missing: "too many missing days", low: "low values", flatline: "flat line", wavelet: "wavelet coherence",
+              granger: "Granger causality", "granger?": "Granger causality not evaluable"};
+  function coupText(c) {
+    var t = String(c.text || c.status || ""), jump = /\(jump\)/.test(t);
+    t = t.replace(/;?\s*\(jump\)/, "").trim();
+    var m = t.match(/^(\w+)(?::\s*(.*))?$/), st = m ? m[1] : t, fl = m && m[2] ? m[2].split(",") : [];
+    var head = {passed: "passed", flagged: "flagged", not_evaluable: "not evaluable"}[st] || st;
+    var names = fl.map(function (k) { return COUP[k.trim()] || k.trim(); });
+    return head + (names.length ? " (" + names.join(", ") + ")" : "") + (jump ? "; abrupt change found" : "");
+  }
+  function homogText(h) {
+    return String(h.class).replace("not_testable", "not testable") + (h.change && h.change !== "NA" ? " (change " + h.change + ")" : "");
+  }
+
+  function sensorText(why, from, to) {
+    var rng = from === to ? from + " cm" : from + "–" + to + " cm";
+    if (why === "layer thicker than max_layer_thickness_cm") return "Layer sensor (" + rng + "): raw data only";
+    if (why === "network excluded (layer sensors)") return "Layer sensor network: raw data only";
+    if (why === "not one of the standard depths") return "Point sensor, not at a standard depth (" + STD_DEPTHS + "): raw data only";
+    if (why === "second native depth on the same standard depth") return "Second sensor at the same standard depth: raw data only";
+    return plain(why) + ": raw data only";
+  }
+
+  function legendItem(sw, label) { return '<span class="li">' + sw + esc(label) + "</span>"; }
+  function swBar(c, o, dash) { return '<i class="sw bar" style="background:' + (dash ? "transparent;border:2px dotted " + c : c) + ";opacity:" + (o || 1) + '"></i>'; }
+  function swLine(c, w, dash) { return '<i class="sw ln" style="border-top:' + (w || 2) + "px " + (dash || "solid") + " " + c + '"></i>'; }
+  function swTri(c) { return '<i class="sw tri" style="border-bottom-color:' + c + '"></i>'; }
+  function drawQCLegend() {
+    var g = [];
+    function grp(title, items) { g.push('<div class="lg"><b>' + esc(title) + "</b>" + items.join("") + "</div>"); }
+    grp("Periods", [legendItem(swBar(P_AUTO), "Autonomous selected period (Stage 2)"), legendItem(swBar(P_FINAL), "Final selected period (Stage 4)")]);
+    grp("Soil moisture", [legendItem(swLine("#bdbdbd"), "Raw"), legendItem(swLine(C.final), "Final (Stage 6. Product)")]);
+    grp("Stage 1. Daily clean: removed", STAGE1.map(function (z) { return legendItem(swBar(z[2]), z[1] + (z[0] === 4 ? " (condition)" : "")); }));
+    grp("Stage 2. Consistent period: removed", STAGE2.map(function (z) { return legendItem(swBar(z[2]), z[1]); }).concat([legendItem(swLine(C.brk, 2, "dashed"), "Sensor shift date")]));
+    grp("Stage 4. Expert review", [legendItem(swBar(DEL), "Delete"), legendItem(swBar(RES), "Restore"), legendItem(swBar("#555", 1, true), "Your new annotation")]);
+    grp("Stage 5. Gap filling", FILLM.slice(0, 2).map(function (m) { return legendItem(swTri(m[2]), m[1]); }));
+    grp("Soil temperature", [legendItem(swLine(C.st, 2, "dotted"), "Soil T (right axis)")]);
+    $("qc-legend").innerHTML = g.join("");
   }
 
   // shared x zoom across the panels of one mode
@@ -607,7 +697,7 @@
     if (!rows.length) { $("dec-body").innerHTML = '<tr><td colspan="9" class="muted">No annotations for this station yet.</td></tr>'; return; }
     $("dec-body").innerHTML = rows.map(function (e) {
       var r = e.row;
-      return '<tr class="' + (e.isNew ? "new" : "") + '"><td>' + (e.isNew ? "yours (not sent)" : "applied") + "</td><td>" + esc(r.action) +
+      return '<tr class="' + (e.isNew ? "new" : "") + '"><td>' + (e.isNew ? "yours (not sent)" : "applied") + "</td><td>" + esc(ACTION_NAME[r.action] || r.action) +
              "</td><td>" + esc(r.depth_cm) + "</td><td>" + esc(r.from) + "</td><td>" + esc(r.to) + "</td><td>" + esc(WHY_NAME[r.reason] || r.reason || "") +
              "</td><td>" + esc(r.comment) +
              "</td><td>" + esc(r.reviewer) + "</td><td>" + (e.isNew ? '<button data-del="' + e.idx + '">remove</button>' : "") + "</td></tr>";
@@ -617,11 +707,12 @@
     var s = BY_ID[state.id]; if (!s) return;
     var a = $("a-action").value, dep = $("a-depth").value, f = $("a-from").value, t = $("a-to").value;
     var msg = "";
-    if ((a === "ADD_DEPTH" || a === "DROP_DEPTH") && !dep) msg = a + " needs a depth.";
-    else if ((a === "SET_PERIOD" || a === "DELETE") && (!f || !t)) msg = a + " needs both dates (select a period on a chart or type them).";
+    if ((a === "ADD_DEPTH" || a === "DROP_DEPTH") && !dep) msg = ACTION_NAME[a] + " needs a depth.";
+    else if ((a === "SET_PERIOD" || a === "DELETE") && (!f || !t)) msg = ACTION_NAME[a] + " needs both dates (select a period on a chart or type them).";
     else if (f && t && f > t) msg = "From is after To.";
     else if (!$("a-reviewer").value.trim()) msg = "Write your name or initials.";
-    else if ($("a-reason").value === "other" && !$("a-comment").value.trim()) msg = "Reason \"Other\": please write a comment.";
+    else if (NEEDS_REASON[a] && !$("a-reason").value) msg = "Choose a reason for " + ACTION_NAME[a] + ".";
+    else if (a === "NOTE" && !$("a-comment").value.trim()) msg = "Add note: write the note in Comment.";
     if (msg) { $("a-msg").textContent = msg; return; }
     var row = {station_id: s.id, action: a, depth_cm: (a === "ACCEPT" || a === "EXCLUDE_STATION") ? "" : dep,
                from: (a === "ACCEPT" || a === "EXCLUDE_STATION" || a === "ADD_DEPTH" || a === "DROP_DEPTH") ? "" : f,
@@ -642,11 +733,12 @@
     $("new-count").textContent = n ? "You have " + n + " annotation" + (n > 1 ? "s" : "") + " not sent yet" : "No annotations yet";
     $("x-mine").disabled = !n; $("x-export").disabled = !n;
   }
-  var MINE = ["station_id", "network", "station", "action", "depth_cm", "from", "to", "reason", "reason_text", "comment", "reviewer", "date_reviewed"];
+  var MINE = ["station_id", "network", "station", "action", "action_name", "depth_cm", "from", "to", "reason", "reason_text", "comment", "reviewer", "date_reviewed"];
   function exportMine() {
     var lines = [MINE.join(",")].concat(state.newDec.map(function (r) {
       var s = BY_ID[r.station_id] || {};
-      var o = {station_id: r.station_id, network: s.net, station: s.name, reason_text: WHY_NAME[r.reason] || ""};
+      var o = {station_id: r.station_id, network: s.net, station: s.name, reason_text: WHY_NAME[r.reason] || "",
+               action_name: ACTION_NAME[r.action] || r.action};
       return MINE.map(function (c) { return csvCell(o[c] != null ? o[c] : r[c]); }).join(",");
     }));
     downloadText("my_annotations_" + today() + ".csv", lines.join("\n") + "\n");
@@ -655,7 +747,7 @@
   function exportFiles() {
     ["v1", "global"].forEach(function (k) {
       var t = (D.decisions && D.decisions[k]) || {header: [], rows: []};
-      var mine = state.newDec.filter(function (r) { return r._table === k; });
+      var mine = state.newDec.filter(function (r) { return r._table === k && r.action !== "NOTE"; });   // notes are not pipeline actions
       if (!mine.length) return;
       var header = t.header.slice();
       CORE.concat(["reason"]).forEach(function (c) { if (header.indexOf(c) < 0) header.push(c); });
@@ -671,7 +763,7 @@
       }));
       downloadText("decisions_" + k + ".csv", lines.join("\n") + "\n");
     });
-    $("new-count").textContent = "Downloaded the full tables: decisions_v1.csv (NLDAS-3 domain stations) and decisions_global.csv (all others).";
+    $("new-count").textContent = "Downloaded the full tables: decisions_v1.csv (NLDAS-3 domain stations) and decisions_global.csv (all others). Add note rows are only in my annotations.";
   }
   function mergeFile(file) {
     var rd = new FileReader();
@@ -718,7 +810,7 @@
     fillNetworks();
     $("empty-text").textContent = m === "lsm"
       ? "LSM mode shows the selected reference stations only, with the QAQC soil moisture (sm_qaqc) at 5 cm and in the root zone."
-      : "QAQC mode shows every station. Blue: used; grey: not used; orange: your annotations. Each depth shows the raw data, what the QAQC removed and why, gap-filled days, soil temperature and the expert decisions.";
+      : "QAQC mode shows every station. Blue: selected; grey: not selected; orange: your annotations. Each depth shows the raw data, what the QAQC removed and why, gap-filled days, soil temperature and the expert decisions.";
     updateExportBar();
     var keep = state.id && inMode(BY_ID[state.id]) ? state.id : storeGet("ismn_dash_last_" + m);
     drawMap(); drawList();
@@ -734,6 +826,7 @@
     if (!mapReady) {
       drawMap();
       $("map").on("plotly_click", function (ev) { var p = ev.points && ev.points[0]; if (p && p.customdata) selectStation(p.customdata); });
+      $("map").on("plotly_relayout", function () { setTimeout(updateLabels, 0); });
       mapReady = true;
     }
     setMode(m);
@@ -752,19 +845,19 @@
 
   function init() {
     $("built").textContent = "Version: " + (BUILT.product || "") + "  ·  Built: " + (BUILT.date || "");
-    $("a-reason").innerHTML = WHY.map(function (g) {
+    $("a-reason").innerHTML = '<option value="">(choose a reason)</option>' + WHY.map(function (g) {
       return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + "</option>"; }).join("") + "</optgroup>";
     }).join("");
-    $("a-action").innerHTML = Object.keys(ACTION_TEXT).map(function (k) { return '<option value="' + k + '">' + k + " – " + esc(ACTION_TEXT[k]) + "</option>"; }).join("");
+    $("a-action").innerHTML = ACTIONS.map(function (a) { return '<option value="' + a[0] + '">' + esc(a[1]) + "</option>"; }).join("");
     $("a-reviewer").value = storeGet("ismn_dash_reviewer") || "";
-    $("map-global").addEventListener("click", function () { state.net = ""; $("f-net").value = ""; state.mapRev++; drawMap(); drawList(); });
-    $("f-net").addEventListener("change", function () { state.net = this.value; drawMap(); drawList(); });
+    $("map-global").addEventListener("click", function () { state.net = ""; $("f-net").value = ""; state.mapRev++; state.labels = false; drawMap(); drawList(); });
+    $("f-net").addEventListener("change", function () { state.net = this.value; state.labels = !!state.net; drawMap(); drawList(); });
     $("f-search").addEventListener("input", function () { state.q = this.value; drawMap(); drawList(); });
     $("list").addEventListener("click", function (e) { var r = e.target.closest(".row"); if (r) selectStation(r.dataset.id); });
 
     $("lsm-fill").addEventListener("change", function () { if (lsmCurrent) renderLSM(); });
     $("lsm-csv").addEventListener("click", downloadLSM);
-    ["qc-raw", "qc-st", "qc-frozen", "qc-dec"].forEach(function (id) { $(id).addEventListener("change", function () { if (qcCurrent) renderQC(); }); });
+    ["qc-raw", "qc-st"].forEach(function (id) { $(id).addEventListener("change", function () { if (qcCurrent) renderQC(); }); });
     $("qc-select").addEventListener("click", function () { setSelecting(!state.selecting); });
     $("a-add").addEventListener("click", addDecision);
     $("dec-body").addEventListener("click", function (e) {

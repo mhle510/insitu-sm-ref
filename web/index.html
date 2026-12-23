@@ -90,8 +90,6 @@
         <div class="toolbar">
           <label class="check"><input type="checkbox" id="qc-raw" checked> Raw</label>
           <label class="check"><input type="checkbox" id="qc-st" checked> Soil T</label>
-          <label class="check"><input type="checkbox" id="qc-frozen" checked> Frozen shading</label>
-          <label class="check"><input type="checkbox" id="qc-dec" checked> Decisions</label>
           <span class="spacer"></span>
           <button id="qc-select" class="btn" aria-pressed="false">Select a period on a chart</button>
         </div>
@@ -153,6 +151,7 @@
 
 <script src="vendor/plotly-2.35.2.min.js"></script>
 <script src="vendor/world_topojson.js"></script>
+<script src="vendor/country_names.js"></script>
 <script>window.ISMN = {data: {lsm: {}, qc: {}}, add: function (k, id, o) { this.data[k][id] = o; }};</script>
 <script src="data/stations.js"></script>
 <script src="data/decisions.js"></script>
