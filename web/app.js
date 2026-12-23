@@ -35,6 +35,37 @@
       return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
     });
   }
+  var REFS = window.ISMN.refs || {ismn: [], net: {}, ack: ""};
+  function netRefs(net) {
+    var k = Object.keys(REFS.net).filter(function (n) { return n.toLowerCase() === String(net).toLowerCase(); })[0];
+    return k ? REFS.net[k] : [];
+  }
+  function refItem(r) {
+    return "<li>" + esc(r.text) + (r.url ? ' <a href="' + esc(r.url) + '" target="_blank" rel="noopener">' +
+           esc(r.doi ? "doi:" + r.doi : "link") + "</a>" : "") + "</li>";
+  }
+  function drawRefs(s) {
+    var nr = netRefs(s.net), ack = REFS.ack && new RegExp("\\b" + s.net.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(REFS.ack);
+    var h = "<h3>References for " + esc(s.net) + "</h3>";
+    if (nr.length) h += "<ul>" + nr.map(refItem).join("") + "</ul>";
+    else h += '<p class="muted">ISMN lists no paper for this network.' + (ack ? " The network asks to be acknowledged (see How to cite)." : "") + "</p>";
+    if (REFS.ismn.length) h += '<p class="muted">Also cite ISMN: ' + esc(REFS.ismn[0].text) + "</p>";
+    $("st-refs").innerHTML = h;
+  }
+  function citeLines(s) {
+    var t = netRefs(s.net).map(function (r) { return "# cite: " + r.text + (r.doi ? " doi:" + r.doi : ""); });
+    if (REFS.ismn.length) t.push("# cite (ISMN): " + REFS.ismn[0].text + " doi:" + REFS.ismn[0].doi);
+    return t;
+  }
+  function initCite() {
+    $("cite-ismn").innerHTML = REFS.ismn.map(refItem).join("");
+    $("cite-ack").textContent = REFS.ack || "";
+    $("cite-open").addEventListener("click", function (e) { e.preventDefault(); $("cite").hidden = false; });
+    $("cite-close").addEventListener("click", function () { $("cite").hidden = true; });
+    $("cite").addEventListener("click", function (e) { if (e.target === $("cite")) $("cite").hidden = true; });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("cite").hidden = true; });
+  }
+
   function storeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function storeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* private window */ } }
   function loadNew() { try { return JSON.parse(storeGet(STORE_KEY) || "[]") || []; } catch (e) { return []; } }
@@ -217,6 +248,7 @@
       if (s.nother) row("Other sensors", s.nother + " (non-standard depth or layer; raw only)");
     }
     $("st-facts").innerHTML = f.join("");
+    drawRefs(s);
   }
 
   function baseLayout(title, yTitle, yTop, extra) {
@@ -288,7 +320,8 @@
              "# sm_qaqc in m3/m3; type: native = observed (sm_flag 0), filled = gap-filled",
              d.rz ? "# root zone = 0.1*" + d.rzd[0] + " cm + 0.3*" + d.rzd[1] + " cm + 0.6*" + d.rzd[2] + " cm, only days with all three layers"
                   : "# no root zone (needs three different depths)",
-             "date,sm_5cm,sm_5cm_type" + (d.rz ? ",sm_rootzone,sm_rootzone_type" : "")];
+             "# data: ISMN (https://ismn.earth); please cite the references below"].concat(citeLines(s), [
+             "date,sm_5cm,sm_5cm_type" + (d.rz ? ",sm_rootzone,sm_rootzone_type" : "")]);
     var typ = function (c) { return c === 0 ? "native" : c === 1 ? "filled" : ""; };
     for (var i = 0; i < d.n; i++) {
       var a = d.s[i], b = d.rz ? d.rz[i] : null;
@@ -655,6 +688,7 @@
     $("hc-qc").textContent = STATIONS.length + " stations (" + STATIONS.filter(isSel).length + " selected)";
     document.querySelectorAll(".home-card").forEach(function (b) { b.addEventListener("click", function () { openMode(b.dataset.mode); }); });
     $("go-home").addEventListener("click", goHome);
+    initCite();
     window.addEventListener("hashchange", fromHash);
     fromHash();
   }

@@ -15,6 +15,7 @@ so that web/index.html can be opened straight from disk, with no server.
 Output (see docs/data_spec.md):
     web/data/stations.js         one entry per station (map, lists, status, root-zone layers)
     web/data/decisions.js        the two decision tables, every column kept
+    web/data/refs.js             ISMN and network references (from refs/)
     web/data/lsm/<station>.js    LSM mode: 5 cm and root-zone sm_qaqc (selected stations)
     web/data/qc/<station>.js     QAQC mode: every depth, raw + flags + soil T + tests
 
@@ -108,6 +109,80 @@ def write_js(path, kind, key, obj):
         f.write(");\n")
 
 
+# ---------- references (refs/ismn_reference.bibtex, refs/ismn_acknowledgement.txt) ----------
+def read_bibtex(path):
+    """Entries of a bibtex file as dicts of lower-case field -> value."""
+    text = open(path, encoding="utf-8").read()
+    out, i = [], 0
+    while True:
+        i = text.find("@", i)
+        if i < 0:
+            break
+        j = text.find("{", i)
+        depth, k = 1, j + 1
+        while k < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[k], 0)
+            k += 1
+        body = text[j + 1:k - 1]
+        e, pos = {"_type": text[i + 1:j].strip().lower()}, body.find(",") + 1
+        for m in re.finditer(r"(\w+)\s*=\s*\{", body[pos:]):
+            a = pos + m.end()
+            d, b = 1, a
+            while b < len(body) and d:
+                d += {"{": 1, "}": -1}.get(body[b], 0)
+                b += 1
+            e[m.group(1).lower()] = " ".join(body[a:b - 1].split())
+        out.append(e)
+        i = k
+    return out
+
+
+def ref_text(e):
+    """One line: First author et al. (year). Title. Journal, volume(number), pages."""
+    au = e.get("author", "")
+    names = [x.strip() for x in au.split(" and ")]
+    if len(names) > 2:                         # "Last, First and Last, First and ..."
+        au = names[0] + " et al."
+    elif au.count(",") > 3:                    # "Last, F., Last, F., ..., and Last, F."
+        au = ",".join(au.split(",")[:2]).strip() + " et al."
+    elif len(names) == 2:
+        au = names[0] + " and " + names[1]
+    au = au.rstrip(".") + "." if au and not au.endswith("et al.") else au
+    ok = lambda v: v and v != "-1"
+    title = e.get("title", "").replace("{", "").replace("}", "").strip(' "').rstrip(".")
+    where = e.get("journal", "")
+    if ok(e.get("volume")):
+        where += ", " + e["volume"] + ("(" + e["number"] + ")" if ok(e.get("number")) else "")
+    if ok(e.get("pages")):
+        where += ", " + e["pages"].replace("--", "-")
+    t = f"{au} ({e.get('year', 'n.d.')}). {title}."
+    if where.strip(", "):
+        t += " " + where.strip(", ") + "."
+    doi = re.sub(r"^(doi:|https?://(dx\.)?doi\.org/)", "", e.get("doi", "").strip(), flags=re.I).rstrip(".")
+    link = "https://doi.org/" + doi if doi else e.get("url", "")
+    return {"text": t, "doi": doi, "url": link}
+
+
+def build_refs(refs_dir):
+    """{"ismn": [...], "net": {network: [...]}, "ack": text}; empty if refs_dir has no bibtex."""
+    out = {"ismn": [], "net": {}, "ack": ""}
+    bib = os.path.join(refs_dir, "ismn_reference.bibtex")
+    if os.path.exists(bib):
+        for e in read_bibtex(bib):
+            r, note = ref_text(e), e.get("note", "")
+            if note.startswith("Network:"):
+                lst = out["net"].setdefault(note.split(":", 1)[1].strip(), [])
+                if all(x["text"] != r["text"] for x in lst):
+                    lst.append(r)
+            elif "ISMN" in note:
+                out["ismn"].append(r)
+        out["ismn"].sort(key=lambda r: "2021" not in r["text"])   # Dorigo et al. (2021) first
+    ack = os.path.join(refs_dir, "ismn_acknowledgement.txt")
+    if os.path.exists(ack):
+        out["ack"] = " ".join(open(ack, encoding="utf-8").read().split())
+    return out
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -116,6 +191,7 @@ def main():
     ap.add_argument("--decisions-v1", help="decision table of the NLDAS-3 (v1) review")
     ap.add_argument("--decisions-global", help="decision table of the global review")
     ap.add_argument("--out", default=os.path.join(here, "..", "web", "data"))
+    ap.add_argument("--refs", default=os.path.join(here, "..", "refs"), help="folder with ismn_reference.bibtex and ismn_acknowledgement.txt")
     ap.add_argument("--networks", help="only these networks, comma separated")
     ap.add_argument("--start", default="2001-01-01")
     ap.add_argument("--end", default="2025-12-31")
@@ -334,6 +410,15 @@ def main():
             f.write("ISMN.decisions=")
             json.dump(dec, f, separators=(",", ":"))
             f.write(";\n")
+
+        refs = build_refs(a.refs)
+        with open(os.path.join(out, "refs.js"), "w") as f:
+            f.write("ISMN.refs=")
+            json.dump(refs, f, separators=(",", ":"), ensure_ascii=False)
+            f.write(";\n")
+        used = sorted({s["net"] for s in stations})
+        miss = [n for n in used if not any(k.lower() == n.lower() for k in refs["net"])]
+        log(f"  references: {len(refs['ismn'])} ISMN, {len(refs['net'])} networks; networks without a reference: {', '.join(miss) or 'none'}")
 
         size = sum(os.path.getsize(os.path.join(dp, fn)) for dp, _, fns in os.walk(out) for fn in fns)
         log(f"written to {out}: {len(stations)} stations, {n_qc} QAQC files, {n_lsm} LSM files "

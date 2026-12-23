@@ -1,7 +1,7 @@
 # insitu-sm-ref
 
-An offline dashboard for quality-controlled in situ soil moisture from ISMN (`ismn_ref_global_v1`), built for
-land surface model (LSM) soil moisture evaluation.
+Quality-controlled in situ soil moisture (ISMN) for evaluating land surface models and satellite soil moisture
+products, with an offline dashboard to explore and review the QAQC (`ismn_ref_global_v1`).
 
 Author: Hung Le
 
@@ -31,8 +31,8 @@ python3 build/build_dashboard.py \
     --decisions-global products/station_record_global_v1/review/decisions.csv
 ```
 
-This writes `web/data/`. Copy the whole `web/` folder (or a zip of it) to any computer and open
-`web/index.html` in a browser. No installation, no server and no internet connection are needed.
+This writes `web/data/`. Copy the `web/` folder to any computer and open `web/index.html` in a browser. No
+installation, no server and no internet connection are needed. To share, zip the `web/` folder.
 
 | Option | Meaning |
 |---|---|
@@ -42,6 +42,15 @@ This writes `web/data/`. Copy the whole `web/` folder (or a zip of it) to any co
 | `--networks` | only these networks, comma separated |
 | `--start`, `--end` | days written (default 2001-01-01 to 2025-12-31) |
 | `--out` | output folder (default `web/data`) |
+| `--refs` | folder with the ISMN reference files (default `refs/`) |
+
+## References
+
+`refs/` holds the files ISMN ships with each download: `ismn_reference.bibtex` (ISMN papers and the papers of
+each network), `ismn_acknowledgement.txt` (networks to acknowledge) and `ISMN_network_flags_descriptions.csv`
+(the networks' own quality flags). The build turns the first two into `web/data/refs.js`. Every station shows
+its network's references; **How to cite** (footer) lists the ISMN papers and the acknowledgement text; the CSV
+download carries the same citations in its header.
 
 ## Annotating (QAQC mode)
 
@@ -60,6 +69,7 @@ CSV (columns `station_id, action, depth_cm, from, to, comment, reviewer, date_re
 
 ```
 build/build_dashboard.py   makes web/data from the products
+refs/                      ISMN reference, acknowledgement and network flag files
 web/index.html, app.js, app.css
 web/vendor/                plotly.js 2.35.2 and map outlines (sane-topojson), MIT licence
 web/data/                  made by the build (not in git)
