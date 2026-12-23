@@ -147,17 +147,40 @@ def read_bibtex(path):
     return out
 
 
+def authors(au, keep=10):
+    """Author names as 'Last, F., Last, F.' (the first `keep`, then 'et al.')."""
+    au = " ".join(au.split())
+    etal = bool(re.search(r"et al\.?$", au))
+    au = re.sub(r",?\s*et al\.?$", "", au)
+    initials = r"(?:[A-Z][a-z]?\.?[\s.-]*)+"
+    parts = [p.strip() for p in re.split(r"\s+and\s+", au) if p.strip()]
+    if len(parts) > 2 or (len(parts) == 2 and all(p.count(",") <= 1 for p in parts)):
+        names = []                                      # "Last, First and Last, First"
+        for p in parts:
+            if "," in p:
+                last, first = [x.strip() for x in p.split(",", 1)]
+                if not re.fullmatch(initials, first):
+                    first = " ".join(w[0] + "." for w in re.split(r"[\s]+", first) if w)
+                names.append(f"{last}, {first}")
+            else:
+                names.append(p)
+    else:                                               # "Last, F., Last, F., and Last, F."
+        toks = [t.strip() for t in re.split(r",\s*", re.sub(r",?\s+and\s+", ", ", au)) if t.strip()]
+        names, k = [], 0
+        while k < len(toks):
+            nxt = toks[k + 1] if k + 1 < len(toks) else ""
+            if nxt and re.fullmatch(initials, nxt) and not re.fullmatch(initials, toks[k]):
+                names.append(toks[k] + ", " + nxt); k += 2
+            else:
+                names.append(toks[k]); k += 1
+    if not names:
+        return ""
+    return ", ".join(names[:keep]) + (", et al." if len(names) > keep or etal else "")
+
+
 def ref_text(e):
     """One line: First author et al. (year). Title. Journal, volume(number), pages."""
-    au = e.get("author", "")
-    names = [x.strip() for x in au.split(" and ")]
-    if len(names) > 2:                         # "Last, First and Last, First and ..."
-        au = names[0] + " et al."
-    elif au.count(",") > 3:                    # "Last, F., Last, F., ..., and Last, F."
-        au = ",".join(au.split(",")[:2]).strip() + " et al."
-    elif len(names) == 2:
-        au = names[0] + " and " + names[1]
-    au = au.rstrip(".") + "." if au and not au.endswith("et al.") else au
+    au = authors(e.get("author", ""))
     ok = lambda v: v and v != "-1"
     title = e.get("title", "").replace("{", "").replace("}", "").strip(' "').rstrip(".")
     where = e.get("journal", "")
@@ -165,10 +188,11 @@ def ref_text(e):
         where += ", " + e["volume"] + ("(" + e["number"] + ")" if ok(e.get("number")) else "")
     if ok(e.get("pages")):
         where += ", " + e["pages"].replace("--", "-")
-    t = f"{au} ({e.get('year', 'n.d.')}). {title}."
+    t = f"{au.rstrip('.')}. ({e.get('year', 'n.d.')}). {title}." if au else f"({e.get('year', 'n.d.')}). {title}."
     if where.strip(", "):
         t += " " + where.strip(", ") + "."
-    doi = re.sub(r"^(doi:|https?://(dx\.)?doi\.org/)", "", e.get("doi", "").strip(), flags=re.I).rstrip(".")
+    raw = e.get("doi", "").strip() or (e.get("url", "") if "doi.org/" in e.get("url", "") else "")
+    doi = re.sub(r"^(doi:|https?://(dx\.)?doi\.org/)", "", raw, flags=re.I).rstrip(".")
     link = "https://doi.org/" + doi if doi else e.get("url", "")
     return {"text": t, "doi": doi, "url": link}
 

@@ -13,10 +13,7 @@
     <span id="built" class="muted"></span>
   </div>
   <div class="top-right">
-    <nav class="modes" role="tablist" aria-label="Mode" hidden>
-      <button role="tab" id="tab-lsm" data-mode="lsm" aria-selected="true">LSM mode</button>
-      <button role="tab" id="tab-qc" data-mode="qc" aria-selected="false">QAQC mode</button>
-    </nav>
+    <span id="mode-name" class="mode-name" hidden></span>
     <button id="go-home" class="btn" hidden>&larr; Back to home</button>
   </div>
 </header>
@@ -38,7 +35,6 @@
         <span class="hc-go">Open QAQC mode &rarr;</span>
       </button>
     </div>
-    <p class="home-foot muted">Upload mode: planned.</p>
   </div>
 </section>
 
@@ -52,7 +48,10 @@
         <input id="f-search" type="search" placeholder="name or network" autocomplete="off">
       </label>
     </div>
-    <div id="map" class="map"></div>
+    <div class="map-wrap">
+      <div id="map" class="map"></div>
+      <button id="map-global" class="btn map-global">Global view</button>
+    </div>
     <div id="map-legend" class="legend"></div>
     <div class="list-head"><span id="list-count"></span></div>
     <div id="list" class="list" role="listbox" aria-label="Stations"></div>
@@ -111,13 +110,14 @@
             <label>Depth (cm)<select id="a-depth"></select></label>
             <label>From<input id="a-from" type="date"></label>
             <label>To<input id="a-to" type="date"></label>
-            <label class="wide">Comment<input id="a-comment" type="text" placeholder="what you see"></label>
+            <label class="wide">Reason<select id="a-reason"></select></label>
+            <label class="wide">Comment<input id="a-comment" type="text" placeholder="what you see (optional)"></label>
             <label>Reviewer<input id="a-reviewer" type="text" size="6"></label>
             <button id="a-add" class="btn primary">Add</button>
           </div>
           <p id="a-msg" class="note" aria-live="polite"></p>
           <table class="dec">
-            <thead><tr><th>Table</th><th>Action</th><th>Depth</th><th>From</th><th>To</th><th>Comment</th><th>Reviewer</th><th></th></tr></thead>
+            <thead><tr><th>Status</th><th>Action</th><th>Depth</th><th>From</th><th>To</th><th>Reason</th><th>Comment</th><th>Reviewer</th><th></th></tr></thead>
             <tbody id="dec-body"></tbody>
           </table>
         </section>
@@ -129,8 +129,12 @@
 <footer class="bottom">
   <div id="export-bar" hidden>
     <span id="new-count"></span>
-    <button id="x-export" class="btn primary">Export decision files</button>
-    <label class="btn file">Merge a reviewer file<input id="x-merge" type="file" accept=".csv"></label>
+    <button id="x-mine" class="btn primary">Download my annotations</button>
+    <details class="team">
+      <summary>For the dataset team</summary>
+      <button id="x-export" class="btn">Full decision tables (pipeline)</button>
+      <label class="btn file">Add a reviewer's file<input id="x-merge" type="file" accept=".csv"></label>
+    </details>
   </div>
   <span class="muted">Data: ISMN &middot; <a href="#" id="cite-open">How to cite</a></span>
 </footer>

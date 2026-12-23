@@ -144,3 +144,12 @@ table.dec button { font: inherit; font-size: 12px; border: 0; background: none; 
 .cite-box h2 { margin: 0 0 8px; }
 .cite-box h3 { margin: 14px 0 4px; font-size: 15px; }
 .cite-x { position: absolute; top: 14px; right: 14px; }
+
+.mode-name { font-weight: 700; color: var(--accent); font-size: 16px; margin-right: 6px; }
+.mode-name[hidden] { display: none; }
+.map-wrap { position: relative; }
+.map-global { position: absolute; left: 6px; bottom: 6px; font-size: 12px; padding: 3px 8px; background: rgba(255,255,255,.92); }
+details.team { display: inline-flex; align-items: center; gap: 8px; }
+details.team summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+details.team[open] { display: inline-flex; }
+details.team[open] summary { margin-right: 4px; }
