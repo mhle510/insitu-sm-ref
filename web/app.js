@@ -89,11 +89,19 @@
     return "<li>" + esc(r.text) + (r.url ? ' <a href="' + esc(r.url) + '" target="_blank" rel="noopener">' +
            esc(r.doi ? "DOI: " + r.doi : "link") + "</a>" : "") + "</li>";
   }
+  function netFullName(net) {      // "Deutscher Wetterdienst (DWD)" from the ISMN acknowledgement text
+    var e = net.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    var m = (REFS.ack || "").match(new RegExp("(?:[:,]|\\band\\b)\\s*([^,:;()]+?)\\s*\\(" + e + "\\)"));
+    var t = m ? m[1].trim().replace(/^and\s+/, "") : "";
+    if (!t || t.toLowerCase() === net.toLowerCase()) return net;
+    return t.charAt(0).toUpperCase() + t.slice(1) + " (" + net + ")";
+  }
   function drawRefs(s) {
     var nr = netRefs(s.net), ack = REFS.ack && new RegExp("\\b" + s.net.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(REFS.ack);
     var h = "<h3>References for " + esc(s.net) + "</h3>";
     if (nr.length) h += "<ul>" + nr.map(refItem).join("") + "</ul>";
-    else h += '<p class="muted">ISMN lists no paper for this network.' + (ack ? " The network asks to be acknowledged (see How to cite)." : "") + "</p>";
+    else h += '<p class="muted">ISMN lists no publication for this network.' +
+              (ack ? " Please acknowledge " + esc(netFullName(s.net)) + " and its operators when you use these data." : "") + "</p>";
     if (REFS.ismn.length) h += "<h3>ISMN</h3><ul>" + refItem(REFS.ismn[0]) + "</ul>";
     $("st-refs").innerHTML = h;
   }
@@ -103,8 +111,7 @@
     return t;
   }
   function initCite() {
-    $("cite-ismn").innerHTML = REFS.ismn.map(refItem).join("");
-    $("cite-ack").textContent = REFS.ack || "";
+    $("cite-ismn").innerHTML = REFS.ismn.length ? refItem(REFS.ismn[0]) : "";   // Dorigo et al. (2021)
     $("cite-open").addEventListener("click", function (e) { e.preventDefault(); $("cite").hidden = false; });
     $("cite-close").addEventListener("click", function () { $("cite").hidden = true; });
     $("cite").addEventListener("click", function (e) { if (e.target === $("cite")) $("cite").hidden = true; });
