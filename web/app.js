@@ -336,7 +336,7 @@
     } else {
       if (s.algo) row("Autonomous selected period", esc(s.algo.status === "candidate"
         ? s.algo.y0 + " to " + s.algo.y1 + ", depths " + s.algo.depths.split(";").join(", ") + " cm"
-        : plain(s.algo.why || s.algo.status)));
+        : (plain(s.algo.why || s.algo.status) === plain(s.why) ? "none (see Why not selected)" : plain(s.algo.why || s.algo.status))));
       row("Expert review (Stage 4)", esc(s.review.split(";").map(function (a) { return ACTION_NAME[a.trim()] || a; }).join(", ")));
       if (s.nother) row("Other sensors", s.nother + " (layer sensors or point sensors not at a standard depth; raw data only)");
     }
@@ -383,6 +383,15 @@
       renderLSM();
     }).catch(function (e) { $("lsm-note").textContent = e.message; });
   }
+  // one hover point per day, carrying every value of that exact date (other traces do not hover)
+  function dayHover(x, text, y, yaxis) {
+    return {x: x, y: x.map(function () { return y; }), text: text, yaxis: yaxis || "y", type: "scatter", mode: "markers",
+            marker: {size: 6, color: "rgba(0,0,0,0)"}, showlegend: false, name: "day",
+            hovertemplate: "%{text}<extra></extra>", hoverlabel: {bgcolor: "#fff", bordercolor: "#9aa5b1", font: {color: "#1f2933", size: 12}}};
+  }
+  function noHover(tr) { tr.forEach(function (t) { t.hoverinfo = "skip"; delete t.hovertemplate; }); return tr; }
+  function f3(v) { return v == null ? "none" : v.toFixed(3); }
+
   function lsmSeries(vals, cls, n, withFill) {
     var v = scale(vals, 1000), c = unrle(cls, n);
     var line = v.map(function (x, i) { return (c[i] === 0 || (withFill && c[i] === 1)) ? x : null; });
@@ -399,6 +408,11 @@
                  connectgaps: false, hovertemplate: "%{y:.3f} m³/m³<extra></extra>"}];
       if (withFill) tr.push({x: x, y: r.fill, type: "scatter", mode: "markers", name: "gap-filled day",
                              marker: {color: C.fill, size: 4, symbol: "triangle-up"}, hovertemplate: "%{y:.3f} filled<extra></extra>"});
+      noHover(tr);
+      tr.push(dayHover(x, x.map(function (dd, i) {
+        var v = r.v[i], c = r.c[i];
+        return "<b>" + dd + "</b><br>QAQC SM: " + (c === 0 ? f3(v) + " (observed)" : c === 1 ? (withFill ? f3(v) + " (gap-filled)" : "none (gap-filled day hidden)") : "none");
+      }), top / 2));
       var l = baseLayout(title, "SM (m³/m³)", top);
       l.showlegend = true; l.legend = {orientation: "h", x: 1, xanchor: "right", y: 1.02, yanchor: "bottom", font: {size: 11}};
       Plotly.react(div, tr, l, PLOT_CFG);
@@ -577,11 +591,12 @@
       });
       // header
       var nRaw = raw.filter(function (v) { return v != null; }).length;
-      var n1 = 0, n2 = 0, n4 = 0;
+      var n1 = 0, n2 = 0, n4 = 0, nOut = 0;
       for (var i = 0; i < d.n; i++) {
         if (raw[i] == null) continue;
         if (a[i] >= 1 && a[i] <= 4) n1++; else if (a[i] === 6 || a[i] === 34) n2++;
-        if (f[i] === 8) n4++;
+        else if (f[i] === 8) n4++;
+        else if (f[i] === 9) nOut++;        // no stage removed it: outside the final selected period / depths
       }
       var nPer = 0;
       if (isFin) { var i0 = x.indexOf(finP[0]), i1 = x.indexOf(finP[1]); i0 = i0 < 0 ? 0 : i0; i1 = i1 < 0 ? d.n - 1 : i1; nPer = i1 - i0 + 1; }
@@ -597,9 +612,20 @@
       if (q.breaks.length) l1.push('<span class="muted">Sensor shift date: ' + esc(q.breaks.join(", ")) + "</span>");
       var nF = nFill[0] + nFill[1] + nFill[2];
       var l2 = '<span class="muted">removed (of ' + nRaw + " days with data): Stage 1 " + pct(n1, nRaw) + " · Stage 2 " + pct(n2, nRaw) +
-               " · Stage 4 " + pct(n4, nRaw) + "</span>" + (isFin ? '<span class="muted">gap-filled (of the final selected period): ' + pct(nF, nPer) +
+               " · Stage 4 " + pct(n4, nRaw) + " · outside the final selected period " + pct(nOut, nRaw) + "</span>" + (isFin ? '<span class="muted">gap-filled (of the final selected period): ' + pct(nF, nPer) +
                " (DAR " + pct(nFill[1], nPer) + ", linear " + pct(nFill[2], nPer) + (nFill[0] ? ", method not in this export " + pct(nFill[0], nPer) : "") + ")</span>" : "");
-      var l = layout(ymax([fin, clip]), hasSt, true); l.shapes = sh;
+      var fillAt = {}; q.fill.forEach(function (p) { fillAt[p[0]] = p; });
+      var FN = {1: "Daily average replacement (DAR)", 2: "Linear interpolation", 0: "Gap-filled"};
+      noHover(tr);
+      var top = ymax([fin, clip]);
+      tr.push(dayHover(x, x.map(function (dd, i) {
+        var t = ["<b>" + dd + "</b>", "raw: " + f3(raw[i]), "final: " + (f[i] === 0 ? f3(raw[i]) : "none")];
+        if (fillAt[i]) t.push(FN[fillAt[i][2] || 0] + ": " + f3(fillAt[i][1] / 1000));
+        if (st[i] != null) t.push("soil T: " + st[i].toFixed(1) + " °C");
+        if (raw[i] != null && f[i] !== 0) t.push("removed: " + (why[i] || (f[i] === 9 ? "outside the final selected period" : "–")));
+        return t.join("<br>");
+      }), top / 2));
+      var l = layout(top, hasSt, true); l.shapes = sh;
       addPanel(String(q.d), '<div class="ph1">' + l1.join("") + '</div><div class="ph2">' + l2 + "</div>", tr, l, 330);
     }]); });
 
