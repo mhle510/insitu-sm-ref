@@ -22,7 +22,7 @@
     [8, "removed by expert", "#e6a800"]
   ];
   var C = {final: "#111111", raw: "rgba(110,120,130,0.55)", fill: "#17a2b8", st: "rgba(149,117,205,0.55)",
-           sel: "#1f5fbf", nosel: "#9aa5b1", here: "#d62728", ann: "#f28e2b",
+           sel: "#1f5fbf", nosel: "#5f6b78", here: "#d62728", ann: "#f28e2b",
            algo: "rgba(255,160,0,0.13)", frozen: "rgba(31,119,180,0.10)", brk: "#c62828",
            del: "rgba(214,39,40,0.16)", res: "rgba(46,125,50,0.16)", per: "#6a1b9a"};
 
@@ -208,24 +208,34 @@
     var a = {}; state.newDec.forEach(function (r) { a[r.station_id] = 1; }); return a;
   }
   function mapView(list) {          // zoom to the stations of the chosen network, else the whole world
-    if (!state.net || !list.length) return {lon: [-180, 180], lat: [-60, 85]};
+    if (!state.net || !list.length) return {lon: [-180, 180], lat: [-60, 85], z: 1};
     var lo = list.map(function (s) { return s.lon; }), la = list.map(function (s) { return s.lat; });
     var x0 = Math.min.apply(null, lo), x1 = Math.max.apply(null, lo), y0 = Math.min.apply(null, la), y1 = Math.max.apply(null, la);
     var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(24, (x1 - x0) * 1.5), h = Math.max(16, (y1 - y0) * 1.5);
-    return {lon: [Math.max(-180, cx - w / 2), Math.min(180, cx + w / 2)], lat: [Math.max(-89, cy - h / 2), Math.min(89, cy + h / 2)]};
+    var lon = [Math.max(-180, cx - w / 2), Math.min(180, cx + w / 2)];
+    return {lon: lon, lat: [Math.max(-89, cy - h / 2), Math.min(89, cy + h / 2)], z: 360 / (lon[1] - lon[0])};
   }
-  function mapZoomed() {
+  // country names: a country is named only when it is big enough for the zoom level
+  // (area >= 4e6 km2 / zoom^2; no names on the world view; micro-states never)
+  function labelText(z) {
+    var CN = window.ISMN_COUNTRIES || {};
+    return Object.keys(CN).map(function (k) {
+      var a = CN[k][1];
+      return z >= 1.8 && a >= 1000 && a >= 4e6 / (z * z) ? CN[k][0] : "";
+    });
+  }
+  function mapZoom() {            // 1 = whole world
     var g = $("map")._fullLayout && $("map")._fullLayout.geo;
-    if (!g) return !!state.net;
-    var lon = g.lonaxis && g.lonaxis.range ? Math.abs(g.lonaxis.range[1] - g.lonaxis.range[0]) : 360;
-    return (g.projection && g.projection.scale >= 2.5) || lon <= 150;
+    if (!g) return 1;
+    var r = g.lonaxis && g.lonaxis.range, span = r ? Math.abs(r[1] - r[0]) : 360;
+    return (g.projection && g.projection.scale || 1) * 360 / Math.max(span, 1);
   }
-  function labelsOn() { return state.labels != null ? state.labels : !!state.net; }
+  var lastZ = null;
   function updateLabels() {
-    var want = mapZoomed();
-    if (want === state.labels) return;
-    state.labels = want;
-    Plotly.restyle("map", {visible: want}, [0]);
+    var z = Math.round(mapZoom() * 10) / 10;
+    if (z === lastZ) return;
+    lastZ = z;
+    Plotly.restyle("map", {text: [labelText(z)]}, [0]);
   }
   function drawMap() {
     var list = filtered().filter(function (s) { return s.lat != null && s.lon != null; });
@@ -239,10 +249,10 @@
                        (isSel(s) ? "selected " + esc(s.p0) + " to " + esc(s.p1) : esc(plain(s.why)));
               }),
               hovertemplate: "%{text}<extra></extra>",
-              marker: {color: color, size: size, opacity: op, line: {width: 0.5, color: "rgba(255,255,255,0.8)"}}};
+              marker: {color: color, size: size, opacity: op, line: {width: 0.7, color: "#ffffff"}}};
     }
     var ann = state.mode === "qc" ? annotated() : {};
-    if (state.mode === "qc") traces.push(tr(list.filter(function (s) { return !isSel(s) && !ann[s.id]; }), "not selected", C.nosel, 4, 0.7));
+    if (state.mode === "qc") traces.push(tr(list.filter(function (s) { return !isSel(s) && !ann[s.id]; }), "not selected", C.nosel, 5, 0.85));
     traces.push(tr(list.filter(function (s) { return isSel(s) && !ann[s.id]; }), "selected", C.sel, state.mode === "qc" ? 7 : 6, 0.9));
     if (state.mode === "qc") traces.push(tr(list.filter(function (s) { return ann[s.id]; }), "annotated", C.ann, 8, 1));
     var cur = state.id && BY_ID[state.id];
@@ -251,18 +261,19 @@
       h.marker.line = {width: 2.5, color: C.here}; h.hoverinfo = "skip"; h.hovertemplate = null;
       traces.push(h);
     }
-    var CN = window.ISMN_COUNTRIES || {}, codes = Object.keys(CN);
-    traces.unshift({type: "scattergeo", locationmode: "ISO-3", locations: codes, text: codes.map(function (k) { return CN[k]; }),
-                    mode: "text", textfont: {size: 10, color: "#6b7785"}, hoverinfo: "skip", visible: labelsOn(), name: "countries"});
+    var codes = Object.keys(window.ISMN_COUNTRIES || {});
+    traces.unshift({type: "scattergeo", locationmode: "ISO-3", locations: codes, text: labelText(mapView(list).z),
+                    mode: "text", textfont: {size: 10, color: "#6b7785"}, hoverinfo: "skip", name: "countries"});
     var v = mapView(list), rev = state.mode + "|" + state.net + "|" + state.mapRev;   // same rev = keep the user's zoom
     var layout = {
-      margin: {l: 0, r: 0, t: 0, b: 0}, showlegend: false, paper_bgcolor: "#fff", uirevision: rev,
-      geo: {uirevision: rev, projection: {type: "natural earth"}, resolution: 50, showland: true, landcolor: "#eef1f4",
-            showocean: true, oceancolor: "#f8fbfe", showcountries: true, countrycolor: "#c9d0d8",
+      margin: {l: 0, r: 0, t: 0, b: 0}, showlegend: false, paper_bgcolor: "#fff", uirevision: rev, dragmode: "pan",
+      geo: {uirevision: rev, projection: {type: "natural earth"}, resolution: 50, showland: true, landcolor: "#faf8f3",
+            showocean: true, oceancolor: "#eaf2fa", showcountries: true, countrycolor: "#c3cbd4",
             coastlinecolor: "#aab4bf", showframe: false, lonaxis: {range: v.lon}, lataxis: {range: v.lat}}
     };
     Plotly.react("map", traces, layout, {displaylogo: false, responsive: true, scrollZoom: true,
-                                          modeBarButtons: [["zoomInGeo", "zoomOutGeo"]]});
+                                          modeBarButtons: [["zoomInGeo", "zoomOutGeo", "resetGeo"]]});
+    lastZ = null; setTimeout(updateLabels, 0);
     var leg = state.mode === "qc"
       ? '<span><i style="background:' + C.sel + '"></i>selected</span><span><i style="background:' + C.nosel + '"></i>not selected (hover for the reason)</span>' +
         '<span><i style="background:' + C.ann + '"></i>your annotations</span>'
@@ -850,8 +861,8 @@
     }).join("");
     $("a-action").innerHTML = ACTIONS.map(function (a) { return '<option value="' + a[0] + '">' + esc(a[1]) + "</option>"; }).join("");
     $("a-reviewer").value = storeGet("ismn_dash_reviewer") || "";
-    $("map-global").addEventListener("click", function () { state.net = ""; $("f-net").value = ""; state.mapRev++; state.labels = false; drawMap(); drawList(); });
-    $("f-net").addEventListener("change", function () { state.net = this.value; state.labels = !!state.net; drawMap(); drawList(); });
+    $("map-global").addEventListener("click", function () { state.net = ""; $("f-net").value = ""; state.mapRev++; drawMap(); drawList(); });
+    $("f-net").addEventListener("change", function () { state.net = this.value; drawMap(); drawList(); });
     $("f-search").addEventListener("input", function () { state.q = this.value; drawMap(); drawList(); });
     $("list").addEventListener("click", function (e) { var r = e.target.closest(".row"); if (r) selectStation(r.dataset.id); });
 
