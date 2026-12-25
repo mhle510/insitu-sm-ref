@@ -1,0 +1,2 @@
+# GitHub language stats: the reference .bibtex file is not code
+*.bibtex linguist-detectable=false
