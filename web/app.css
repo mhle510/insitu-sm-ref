@@ -148,7 +148,7 @@ table.dec button { font: inherit; font-size: 12px; border: 0; background: none; 
 .mode-name { font-weight: 700; color: var(--accent); font-size: 16px; margin-right: 6px; }
 .mode-name[hidden] { display: none; }
 .map-wrap { position: relative; }
-.map-global { position: absolute; left: 6px; bottom: 6px; font-size: 12px; padding: 3px 8px; background: rgba(255,255,255,.92); }
+.map-global { position: absolute; z-index: 5; left: 6px; bottom: 6px; font-size: 12px; padding: 3px 8px; background: rgba(255,255,255,.92); }
 details.team { display: inline-flex; align-items: center; gap: 8px; }
 details.team summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 details.team[open] { display: inline-flex; }
@@ -169,8 +169,8 @@ details.team[open] summary { margin-right: 4px; }
 .qcpanel .ph { display: block; }
 
 /* map controls and elevation line */
-.map-ctrl { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; margin: 0 0 4px; }
+.map-ctrl { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; padding: 0 12px 6px; }
 .map-ctrl select { font-size: 12px; padding: 1px 4px; }
 .map-ctrl input[type=range] { width: 80px; vertical-align: middle; }
-.m-elev { font-size: 12px; min-height: 16px; margin: 3px 0 0; }
+.m-elev { font-size: 12px; min-height: 16px; padding: 4px 12px 0; }
 .m-elev a { color: inherit; }

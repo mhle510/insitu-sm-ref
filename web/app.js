@@ -222,14 +222,16 @@
                   'Map style: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)';
   var MAPST = {bg: "simple", op: 0.4, focus: null};
   function mapZoomWorld() { return Math.max(0, Math.log2(($("map").clientWidth || 440) / 300)); }
-  function mapView(list) {          // the whole world, the stations of the chosen network, or one station
-    var W = ($("map").clientWidth || 440), H = ($("map").clientHeight || 320);
-    if (MAPST.focus) return {center: {lon: MAPST.focus.lon, lat: MAPST.focus.lat}, zoom: 8};
-    if (!state.net || !list.length) return {center: {lon: 10, lat: 25}, zoom: mapZoomWorld()};
+  var CONUS = [-125, -66, 24, 50];    // lon0, lon1, lat0, lat1: the start view ("Global view")
+  function mapView(list) {          // CONUS (no network chosen) or the stations of the chosen network
+    if (!state.net || !list.length) return fitBox(CONUS[0], CONUS[1], CONUS[2], CONUS[3], 1.1);
     var lo = list.map(function (s) { return s.lon; }), la = list.map(function (s) { return s.lat; });
-    var x0 = Math.min.apply(null, lo), x1 = Math.max.apply(null, lo), y0 = Math.min.apply(null, la), y1 = Math.max.apply(null, la);
+    return fitBox(Math.min.apply(null, lo), Math.max.apply(null, lo), Math.min.apply(null, la), Math.max.apply(null, la), 1.4);
+  }
+  function fitBox(x0, x1, y0, y1, pad) {   // centre and zoom that fit a lon/lat box in the map (Web Mercator)
+    var W = ($("map").clientWidth || 440), H = ($("map").clientHeight || 320);
     function my(lat) { var r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return Math.log(Math.tan(Math.PI / 4 + r / 2)); }
-    var dx = Math.max(x1 - x0, 1) * 1.4, dy = Math.max(my(y1) - my(y0), 0.02) * 1.4;
+    var dx = Math.max(x1 - x0, 1) * pad, dy = Math.max(my(y1) - my(y0), 0.02) * pad;
     var zx = Math.log2(W * 360 / (256 * dx)), zy = Math.log2(H * 2 * Math.PI / (256 * dy));
     var cy = Math.atan(Math.sinh((my(y0) + my(y1)) / 2)) * 180 / Math.PI;
     return {center: {lon: (x0 + x1) / 2, lat: cy}, zoom: Math.max(0, Math.min(12, Math.min(zx, zy)))};
@@ -284,7 +286,7 @@
                "https://c.tile.opentopomap.org/{z}/{x}/{y}.png"]});
     layers.push({sourcetype: "geojson", source: window.ISMN_BORDERS, type: "line", below: "traces",
                  color: "#4a5560", line: {width: 0.8}, opacity: 0.8});
-    var rev = state.mode + "|" + state.net + "|" + state.mapRev + "|" + (MAPST.focus ? MAPST.focus.id : "");
+    var rev = state.mode + "|" + state.net + "|" + state.mapRev;
     var layout = {
       margin: {l: 0, r: 0, t: 0, b: 0}, showlegend: false, paper_bgcolor: "#fff", uirevision: rev, dragmode: "pan",
       map: {uirevision: rev, style: "white-bg", layers: layers, center: v.center, zoom: v.zoom}
@@ -293,8 +295,12 @@
     Plotly.react("map", traces, layout, {displaylogo: false, responsive: true, scrollZoom: true,
                                           modeBarButtons: [["zoomInMap", "zoomOutMap", "resetViewMap"]]})
       .catch(function () {})                  // a tile that fails to load (no internet) must not stop the page
-      .then(function () { bindMap(); });
-    MAPST.focus = null;
+      .then(function () {
+        bindMap();
+        var m = mapObj(), f = MAPST.focus;     // a list click: move the map to the station; later redraws keep this view
+        MAPST.focus = null;
+        if (m && f) m.jumpTo({center: [f.lon, f.lat], zoom: Math.max(8, m.getZoom())}, {originalEvent: {}});   // counted as a user move, so it is kept
+      });
     var leg = state.mode === "qc"
       ? '<span><i style="background:' + C.sel + '"></i>selected</span><span><i style="background:' + C.nosel + '"></i>not selected (hover for the reason)</span>' +
         '<span><i style="background:' + C.ann + '"></i>your annotations</span>'
