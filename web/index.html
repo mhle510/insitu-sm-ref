@@ -48,10 +48,17 @@
         <input id="f-search" type="search" placeholder="name or network" autocomplete="off">
       </label>
     </div>
+    <div class="map-ctrl">
+      <label>Background
+        <select id="m-bg"><option value="simple">Simple</option><option value="topo">Topographic</option></select></label>
+      <label id="m-op-wrap">Transparency <input id="m-op" type="range" min="0" max="80" step="10" value="40"> <span id="m-op-v">40%</span></label>
+      <label class="check"><input type="checkbox" id="m-3d"> 3D relief</label>
+    </div>
     <div class="map-wrap">
       <div id="map" class="map"></div>
       <button id="map-global" class="btn map-global">Global view</button>
     </div>
+    <div id="m-elev" class="m-elev muted"></div>
     <div id="map-legend" class="legend"></div>
     <div class="list-head"><span id="list-count"></span></div>
     <div id="list" class="list" role="listbox" aria-label="Stations"></div>
@@ -148,7 +155,7 @@
 </div>
 
 <script src="vendor/plotly-2.35.2.min.js"></script>
-<script src="vendor/world_topojson.js"></script>
+<script src="vendor/country_borders.js"></script>
 <script>window.ISMN = {data: {lsm: {}, qc: {}}, add: function (k, id, o) { this.data[k][id] = o; }};</script>
 <script src="data/stations.js"></script>
 <script src="data/decisions.js"></script>

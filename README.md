@@ -28,7 +28,8 @@ python3 build/build_dashboard.py \
 ```
 
 This writes `web/data/`. Copy the `web/` folder to any computer and open `web/index.html` in a browser. No
-installation and no server are needed; the map's terrain background (OpenTopoMap) loads from the internet.
+installation and no server are needed. The map background (OpenTopoMap, optional) and the 3D relief and elevation
+(AWS Terrain Tiles) load from the internet; country borders and names are built in.
 To share, zip the `web/` folder.
 
 | Option | Meaning |
@@ -70,8 +71,16 @@ CSV (columns `station_id, action, depth_cm, from, to, comment, reviewer, date_re
 build/build_dashboard.py   makes web/data from the products
 refs/                      ISMN reference, acknowledgement and network flag files
 web/index.html, app.js, app.css
-web/vendor/                plotly.js 2.35.2 and map outlines (sane-topojson), MIT licence
+web/vendor/                plotly.js 2.35.2 (MIT) and country borders (Natural Earth via sane-topojson)
 web/data/                  made by the build (not in git)
 docs/data_spec.md          what each data file holds
 docs/glossary.md           the terms used everywhere (stages, flags, actions, reasons)
 ```
+
+## Map
+
+- **Background:** Simple (country borders) or Topographic (OpenTopoMap, with a transparency slider). Country borders
+  and names are always drawn on top; names appear as you zoom in.
+- **3D relief:** tilts the map and raises the terrain (AWS Terrain Tiles, 1.5 x); right-drag or Ctrl-drag to rotate.
+- **Elevation:** with Topographic or 3D on, the line under the map gives the elevation range in view and at the cursor.
+- **Zoom:** clicking a station in the list zooms to it; clicking on the map keeps your view.

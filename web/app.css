@@ -167,3 +167,10 @@ details.team[open] summary { margin-right: 4px; }
 .ph2 { font-size: 12px; margin-top: 2px; }
 .chg { color: #b45309; font-weight: 600; }
 .qcpanel .ph { display: block; }
+
+/* map controls and elevation line */
+.map-ctrl { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; margin: 0 0 4px; }
+.map-ctrl select { font-size: 12px; padding: 1px 4px; }
+.map-ctrl input[type=range] { width: 80px; vertical-align: middle; }
+.m-elev { font-size: 12px; min-height: 16px; margin: 3px 0 0; }
+.m-elev a { color: inherit; }

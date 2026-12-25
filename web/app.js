@@ -214,10 +214,18 @@
   function annotated() {
     var a = {}; state.newDec.forEach(function (r) { a[r.station_id] = 1; }); return a;
   }
-  // map view: the whole world, or the stations of the chosen network
-  function mapView(list) {
-    var W = ($("map").clientWidth || 440), H = ($("map").clientHeight || 360);
-    if (!state.net || !list.length) return {center: {lon: 10, lat: 25}, zoom: Math.max(0, Math.log2(W / 300))};
+  // ---------- map ----------
+  // background: Simple (country borders) or Topographic (OpenTopoMap, see-through); country borders and names on top;
+  // 3D relief and the elevation line use AWS Terrain Tiles (Terrarium); a list click zooms to the station
+  var DEM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+  var TOPO_ATTR = 'Map data: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | ' +
+                  'Map style: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)';
+  var MAPST = {bg: "simple", op: 0.4, d3: false, focus: null};
+  function mapZoomWorld() { return Math.max(0, Math.log2(($("map").clientWidth || 440) / 300)); }
+  function mapView(list) {          // the whole world, the stations of the chosen network, or one station
+    var W = ($("map").clientWidth || 440), H = ($("map").clientHeight || 320);
+    if (MAPST.focus) return {center: {lon: MAPST.focus.lon, lat: MAPST.focus.lat}, zoom: 8};
+    if (!state.net || !list.length) return {center: {lon: 10, lat: 25}, zoom: mapZoomWorld()};
     var lo = list.map(function (s) { return s.lon; }), la = list.map(function (s) { return s.lat; });
     var x0 = Math.min.apply(null, lo), x1 = Math.max.apply(null, lo), y0 = Math.min.apply(null, la), y1 = Math.max.apply(null, la);
     function my(lat) { var r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return Math.log(Math.tan(Math.PI / 4 + r / 2)); }
@@ -226,21 +234,34 @@
     var cy = Math.atan(Math.sinh((my(y0) + my(y1)) / 2)) * 180 / Math.PI;
     return {center: {lon: (x0 + x1) / 2, lat: cy}, zoom: Math.max(0, Math.min(12, Math.min(zx, zy)))};
   }
-  var TOPO = {sourcetype: "raster", below: "traces",
-              source: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png", "https://b.tile.opentopomap.org/{z}/{x}/{y}.png",
-                       "https://c.tile.opentopomap.org/{z}/{x}/{y}.png"],
-              sourceattribution: 'Map data: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | ' +
-                                 'Map style: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)'};
-
+  // country names: shown when the country is big enough for the zoom (area >= 4e6 km2 / f^2, f = zoom factor
+  // relative to the world view); none on the world view; countries under 1000 km2 never
+  var CN_KEYS = Object.keys(window.ISMN_COUNTRIES || {});
+  function labelText(zoom) {
+    var f = Math.pow(2, zoom - mapZoomWorld()), CN = window.ISMN_COUNTRIES || {};
+    return CN_KEYS.map(function (k) { var a = CN[k][1]; return f >= 1.8 && a >= 1000 && a >= 4e6 / (f * f) ? CN[k][0] : ""; });
+  }
+  var lastLabelZ = null;
+  function updateLabels() {
+    var g = $("map")._fullLayout && $("map")._fullLayout.map; if (!g) return;
+    var z = Math.round(g.zoom * 4) / 4;
+    if (z === lastLabelZ) return;
+    lastLabelZ = z;
+    Plotly.restyle("map", {text: [labelText(z)]}, [0]).catch(function () {});
+  }
   function drawMap() {
     var list = filtered().filter(function (s) { return s.lat != null && s.lon != null; });
-    var traces = [];
+    var v = mapView(list);
+    var traces = [{type: "scattermap", mode: "text", name: "countries", hoverinfo: "skip",
+                   lon: CN_KEYS.map(function (k) { return window.ISMN_COUNTRIES[k][2]; }),
+                   lat: CN_KEYS.map(function (k) { return window.ISMN_COUNTRIES[k][3]; }),
+                   text: labelText(v.zoom), textfont: {size: 11, color: "#3e4852"}}];
     function tr(sub, name, color, size, op) {
       return {type: "scattermap", mode: "markers", name: name,
               lon: sub.map(function (s) { return s.lon; }), lat: sub.map(function (s) { return s.lat; }),
               customdata: sub.map(function (s) { return s.id; }),
               text: sub.map(function (s) {
-                return "<b>" + esc(s.name) + "</b> (" + esc(s.net) + ")<br>" +
+                return "<b>" + esc(s.name) + "</b> (" + esc(s.net) + ")<br>" + (s.elev != null && s.elev !== "" ? "elevation " + esc(s.elev) + " m<br>" : "") +
                        (isSel(s) ? "selected " + esc(s.p0) + " to " + esc(s.p1) : esc(plain(s.why)));
               }),
               hovertemplate: "%{text}<extra></extra>", marker: {color: color, size: size, opacity: op}};
@@ -257,19 +278,132 @@
     groups.push(tr(list.filter(function (s) { return isSel(s) && !ann[s.id]; }), "selected", C.sel, state.mode === "qc" ? 8 : 7, 0.95));
     if (state.mode === "qc") groups.push(tr(list.filter(function (s) { return ann[s.id]; }), "annotated", C.ann, 9, 1));
     groups.forEach(function (g) { traces.push(ring(g, "#ffffff", 2.5)); traces.push(g); });
-    var v = mapView(list), rev = state.mode + "|" + state.net + "|" + state.mapRev;   // same rev = keep the user's zoom
+    var layers = [];
+    if (MAPST.bg === "topo") layers.push({sourcetype: "raster", below: "traces", opacity: 1 - MAPST.op, sourceattribution: TOPO_ATTR,
+      source: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png", "https://b.tile.opentopomap.org/{z}/{x}/{y}.png",
+               "https://c.tile.opentopomap.org/{z}/{x}/{y}.png"]});
+    layers.push({sourcetype: "geojson", source: window.ISMN_BORDERS, type: "line", below: "traces",
+                 color: "#4a5560", line: {width: 0.8}, opacity: 0.8});
+    var rev = state.mode + "|" + state.net + "|" + state.mapRev + "|" + (MAPST.focus ? MAPST.focus.id : "") + "|" + MAPST.d3;
     var layout = {
       margin: {l: 0, r: 0, t: 0, b: 0}, showlegend: false, paper_bgcolor: "#fff", uirevision: rev, dragmode: "pan",
-      map: {uirevision: rev, style: "white-bg", layers: [TOPO], center: v.center, zoom: v.zoom}
+      map: {uirevision: rev, style: "white-bg", layers: layers, center: v.center, zoom: v.zoom, pitch: MAPST.d3 ? 50 : 0}
     };
+    lastLabelZ = null;
     Plotly.react("map", traces, layout, {displaylogo: false, responsive: true, scrollZoom: true,
                                           modeBarButtons: [["zoomInMap", "zoomOutMap", "resetViewMap"]]})
-      .catch(function () {});   // a tile that fails to load (no internet) must not stop the page
+      .catch(function () {})                  // a tile that fails to load (no internet) must not stop the page
+      .then(function () { apply3D(); });
+    MAPST.focus = null;
     var leg = state.mode === "qc"
       ? '<span><i style="background:' + C.sel + '"></i>selected</span><span><i style="background:' + C.nosel + '"></i>not selected (hover for the reason)</span>' +
         '<span><i style="background:' + C.ann + '"></i>your annotations</span>'
       : '<span><i style="background:' + C.sel + '"></i>selected reference stations</span>';
     $("map-legend").innerHTML = leg;
+  }
+
+  // ---------- 3D relief and elevation (AWS Terrain Tiles, Terrarium PNG: e = r*256 + g + b/256 - 32768 m) ----------
+  var DEM_ATTR = 'Elevation: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">' +
+                 "Terrain Tiles (Mapzen, AWS Open Data; USGS SRTM, GMTED2010, 3DEP, ETOPO1 and others)</a>";
+  function mapObj() { var g = $("map")._fullLayout; return g && g.map && g.map._subplot && g.map._subplot.map; }
+  function apply3D() {
+    var m = mapObj(); if (!m) return;
+    if (!m.isStyleLoaded()) {          // try again shortly (waiting for "idle" can take long while tiles load)
+      if (!m._ismnWait) { m._ismnWait = true; setTimeout(function () { m._ismnWait = false; apply3D(); }, 200); }
+      return;
+    }
+    try {
+      if (MAPST.d3) {
+        if (!m.getSource("ismn-dem")) m.addSource("ismn-dem", {type: "raster-dem", tiles: [DEM_URL], tileSize: 256, encoding: "terrarium", maxzoom: 15});
+        if (!m.getSource("ismn-hs")) m.addSource("ismn-hs", {type: "raster-dem", tiles: [DEM_URL], tileSize: 256, encoding: "terrarium", maxzoom: 15});
+        if (!m.getLayer("ismn-hillshade")) {
+          var before = (m.getStyle().layers || []).filter(function (l) { return l.type === "line" || l.type === "circle" || l.type === "symbol"; })[0];
+          m.addLayer({id: "ismn-hillshade", type: "hillshade", source: "ismn-hs", paint: {"hillshade-exaggeration": 0.35}}, before && before.id);
+        }
+        m.setTerrain({source: "ismn-dem", exaggeration: 1.5});
+        m.dragRotate.enable(); m.touchZoomRotate.enableRotation();
+      } else {
+        if (m.getTerrain && m.getTerrain()) m.setTerrain(null);
+        if (m.getLayer("ismn-hillshade")) m.removeLayer("ismn-hillshade");
+      }
+    } catch (e) { /* no WebGL terrain: keep the flat map */ }
+    if (!m._ismnBound) {
+      m._ismnBound = true;
+      m.on("moveend", function () { updateLabels(); updateElev(); });
+      m.on("mousemove", function (e) { cursorElev(e.lngLat); });
+      m.on("mouseout", function () { cursorElev(null); });
+    }
+    updateElev();
+  }
+  var demCache = {};
+  function demTile(z, x, y) {
+    var k = z + "/" + x + "/" + y;
+    if (!demCache[k]) demCache[k] = new Promise(function (ok) {
+      var img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = function () {
+        try {
+          var c = document.createElement("canvas"); c.width = c.height = 256;
+          var g = c.getContext("2d"); g.drawImage(img, 0, 0);
+          var d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
+          for (var i = 0; i < 65536; i++) e[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
+          ok(e);
+        } catch (err) { ok(null); }
+      };
+      img.onerror = function () { ok(null); };
+      img.src = DEM_URL.replace("{z}", z).replace("{x}", x).replace("{y}", y);
+    });
+    return demCache[k];
+  }
+  function tileXY(lon, lat, z) {    // fractional tile coordinates (Web Mercator)
+    var n = Math.pow(2, z), r = Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180;
+    return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n];
+  }
+  function elevOn() { return MAPST.bg === "topo" || MAPST.d3; }
+  var elevView = "", elevCur = "", elevTok = 0;
+  function showElev() {
+    $("m-elev").innerHTML = elevOn() ? (elevView || "Elevation in view: loading…") + (elevCur ? " · at cursor: " + elevCur : "") + "<br>" + DEM_ATTR : "";
+  }
+  function fmtM(v) { return Math.round(v).toLocaleString("en-US") + " m"; }
+  function updateElev() {
+    if (!elevOn()) { showElev(); return; }
+    var m = mapObj(); if (!m) return;
+    var b = m.getBounds(), w = Math.max(-180, b.getWest()), e = Math.min(180, b.getEast()), s = b.getSouth(), n = b.getNorth();
+    var z = Math.max(0, Math.min(10, Math.round(m.getZoom())));
+    var t0, t1;
+    for (;;) { t0 = tileXY(w, n, z); t1 = tileXY(e, s, z); if ((Math.floor(t1[0]) - Math.floor(t0[0]) + 1) * (Math.floor(t1[1]) - Math.floor(t0[1]) + 1) <= 16 || z === 0) break; z--; }
+    var tok = ++elevTok, jobs = [], N = Math.pow(2, z);
+    for (var tx = Math.floor(t0[0]); tx <= Math.floor(t1[0]); tx++)
+      for (var ty = Math.max(0, Math.floor(t0[1])); ty <= Math.min(N - 1, Math.floor(t1[1])); ty++)
+        jobs.push([tx, ty, demTile(z, ((tx % N) + N) % N, ty)]);
+    Promise.all(jobs.map(function (j) { return j[2]; })).then(function (tiles) {
+      if (tok !== elevTok) return;
+      var lo = Infinity, hi = -Infinity;
+      tiles.forEach(function (d, i) {
+        if (!d) return;
+        var tx = jobs[i][0], ty = jobs[i][1];
+        for (var py = 0; py < 256; py += 2) {
+          var fy = (ty + py / 256 - t0[1]) / (t1[1] - t0[1]); if (fy < 0 || fy > 1) continue;
+          for (var px = 0; px < 256; px += 2) {
+            var fx = (tx + px / 256 - t0[0]) / (t1[0] - t0[0]); if (fx < 0 || fx > 1) continue;
+            var v = d[py * 256 + px]; if (v < lo) lo = v; if (v > hi) hi = v;
+          }
+        }
+      });
+      elevView = isFinite(lo) ? "Elevation in view: " + fmtM(lo) + " to " + fmtM(hi) + (lo < 0 ? " (below 0 m: sea floor)" : "")
+                              : "Elevation in view: not available (no internet?)";
+      showElev();
+    });
+  }
+  function cursorElev(ll) {
+    if (!elevOn() || !ll) { elevCur = ""; showElev(); return; }
+    var m = mapObj(), z = Math.max(0, Math.min(12, Math.round(m.getZoom()) + 1)), t = tileXY(ll.lng, ll.lat, z), N = Math.pow(2, z);
+    var tx = Math.floor(t[0]), ty = Math.floor(t[1]);
+    if (ty < 0 || ty >= N) return;
+    demTile(z, ((tx % N) + N) % N, ty).then(function (d) {
+      if (!d) return;
+      elevCur = fmtM(d[Math.min(255, Math.floor((t[1] - ty) * 256)) * 256 + Math.min(255, Math.floor((t[0] - tx) * 256))]);
+      showElev();
+    });
   }
 
   // ---------- list ----------
@@ -880,7 +1014,20 @@
     $("map-global").addEventListener("click", function () { state.net = ""; $("f-net").value = ""; state.mapRev++; drawMap(); drawList(); });
     $("f-net").addEventListener("change", function () { state.net = this.value; drawMap(); drawList(); });
     $("f-search").addEventListener("input", function () { state.q = this.value; drawMap(); drawList(); });
-    $("list").addEventListener("click", function (e) { var r = e.target.closest(".row"); if (r) selectStation(r.dataset.id); });
+    $("list").addEventListener("click", function (e) {
+      var r = e.target.closest(".row"); if (!r) return;
+      var st = BY_ID[r.dataset.id]; if (st && st.lat != null) MAPST.focus = st;   // a list click zooms to the station
+      selectStation(r.dataset.id);
+    });
+    $("m-bg").addEventListener("change", function () { MAPST.bg = this.value; $("m-op-wrap").hidden = MAPST.bg !== "topo"; drawMap(); showElev(); });
+    $("m-op").addEventListener("input", function () {
+      MAPST.op = this.value / 100; $("m-op-v").textContent = this.value + "%";
+      var m = mapObj(), ids = m ? (m.getStyle().layers || []).filter(function (l) { return l.type === "raster"; }).map(function (l) { return l.id; }) : [];
+      ids.forEach(function (id) { m.setPaintProperty(id, "raster-opacity", 1 - MAPST.op); });
+    });
+    $("m-op").addEventListener("change", function () { drawMap(); });
+    $("m-3d").addEventListener("change", function () { MAPST.d3 = this.checked; drawMap(); showElev(); });
+    $("m-op-wrap").hidden = true;
 
     $("lsm-fill").addEventListener("change", function () { if (lsmCurrent) renderLSM(); });
     $("lsm-csv").addEventListener("click", downloadLSM);
