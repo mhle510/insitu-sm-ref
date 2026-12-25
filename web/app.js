@@ -812,6 +812,48 @@
 
   // shared x zoom across the panels of one mode
   var syncBusy = false;
+  // ---------- y axes follow the zoom: fit the data in view, padded, never beyond the panel's full-record range
+  // (SM: [0, top] as drawn; soil T: its full-record range). xr = null resets to the full range.
+  function tMs(v) { return typeof v === "number" ? v : Date.parse(String(v).length > 10 ? String(v).replace(" ", "T") + "Z" : v); }
+  function yFit(div, xr) {
+    if (!div._yFull) {
+      div._yFull = div.layout.yaxis.range.slice();
+      var a = yMinMax(div, "y2", -Infinity, Infinity);
+      if (a) { var p2 = Math.max(a[1] - a[0], 1) * 0.05; div._y2Full = [a[0] - p2, a[1] + p2]; }
+    }
+    var u = {"yaxis.range": div._yFull.slice()};
+    if (div.layout.yaxis2) u["yaxis2.range"] = div._y2Full ? div._y2Full.slice() : undefined;
+    if (!xr) return u;
+    var t0 = tMs(xr[0]), t1 = tMs(xr[1]);
+    if (t0 <= tMs(X_RANGE[0]) && t1 >= tMs(X_RANGE[1])) return u;     // whole record in view (e.g. double-click reset)
+    var a1 = yMinMax(div, "y", t0, t1), F = div._yFull;
+    if (a1) {
+      var p1 = Math.max(a1[1] - a1[0], 0.02) * 0.08;
+      u["yaxis.range"] = [Math.max(F[0], a1[0] - p1), Math.min(F[1], a1[1] + p1)];
+    }
+    if (div.layout.yaxis2 && div._y2Full) {
+      var b = yMinMax(div, "y2", t0, t1), G = div._y2Full;
+      if (b) { var p3 = Math.max(b[1] - b[0], 1) * 0.08; u["yaxis2.range"] = [Math.max(G[0], b[0] - p3), Math.min(G[1], b[1] + p3)]; }
+    }
+    return u;
+  }
+  function yMinMax(div, ax, t0, t1) {
+    var lo = Infinity, hi = -Infinity;
+    (div.data || []).forEach(function (t) {
+      if ((t.yaxis || "y") !== ax || t.name === "day" || t.visible === false || t.visible === "legendonly" || !t.x || !t.y) return;
+      if (!t._ms) t._ms = t.x.map(tMs);
+      for (var i = 0; i < t.y.length; i++) {
+        var v = t.y[i]; if (v == null || isNaN(v) || t._ms[i] < t0 || t._ms[i] > t1) continue;
+        if (v < lo) lo = v; if (v > hi) hi = v;
+      }
+    });
+    return lo <= hi ? [lo, hi] : null;
+  }
+  function dayY(div) {      // keep the invisible one-tooltip-per-day points inside the visible SM range
+    var r = div.layout.yaxis.range, mid = (r[0] + r[1]) / 2, idx = [];
+    (div.data || []).forEach(function (t, i) { if (t.name === "day") idx.push(i); });
+    if (idx.length) Plotly.restyle(div, {y: idx.map(function (i) { return div.data[i].x.map(function () { return mid; }); })}, idx);
+  }
   function syncX(ids) {
     ids.forEach(function (id) {
       var el = $(id);
@@ -828,8 +870,11 @@
         else if (ev["xaxis.autorange"]) upd = {"xaxis.range": X_RANGE.slice()};
         if (!upd) return;
         syncBusy = true;
-        Promise.all(group.filter(function (o) { return o !== id && $(o) && $(o).data; }).map(function (o) {
-          return Plotly.relayout(o, upd);
+        var xr = ev["xaxis.autorange"] ? null : upd["xaxis.range"];
+        Promise.all(group.filter(function (o) { return $(o) && $(o).data; }).map(function (o) {
+          var u = yFit($(o), xr);                     // y axes follow the data in view
+          if (o !== id) u["xaxis.range"] = upd["xaxis.range"];
+          return Plotly.relayout(o, u).then(function () { dayY($(o)); });
         })).then(function () { syncBusy = false; }, function () { syncBusy = false; });
       });
     });
