@@ -86,3 +86,8 @@ docs/viz_parameters.md     the agreed map and time-series settings (restore poin
   the state lines cover 9 large countries (incl. the US); from zoom 4 they cover all countries.
 - **Elevation:** with Topographic on, the line under the map gives the elevation range in view and at the cursor.
 - **Zoom:** clicking a station in the list zooms to it; clicking on the map keeps your view. Global view shows the whole world centred on CONUS.
+- **Scale:** bars for 1, 9 and 36 km (common grid sizes); only the one or two that are clearly readable at the current
+  zoom are shown (12 to 200 px long), measured at the map centre latitude.
+- **Time series:** zooming in time rescales the soil moisture and soil temperature axes to the data in view, never
+  beyond the full-record range; double-click resets.
+- All settings: `docs/viz_parameters.md`.
