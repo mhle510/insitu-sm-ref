@@ -28,7 +28,7 @@ python3 build/build_dashboard.py \
 ```
 
 This writes `web/data/`. Copy the `web/` folder to any computer and open `web/index.html` in a browser. No
-installation and no server are needed. The map background (OpenTopoMap, optional) and the 3D relief and elevation
+installation and no server are needed. The map background (OpenTopoMap, optional) and the elevation line
 (AWS Terrain Tiles) load from the internet; country borders and names are built in.
 To share, zip the `web/` folder.
 
@@ -81,6 +81,5 @@ docs/glossary.md           the terms used everywhere (stages, flags, actions, re
 
 - **Background:** Simple (country borders) or Topographic (OpenTopoMap, with a transparency slider). Country borders
   and names are always drawn on top; names appear as you zoom in.
-- **3D relief:** tilts the map and raises the terrain (AWS Terrain Tiles, 1.5 x); right-drag or Ctrl-drag to rotate.
-- **Elevation:** with Topographic or 3D on, the line under the map gives the elevation range in view and at the cursor.
+- **Elevation:** with Topographic on, the line under the map gives the elevation range in view and at the cursor.
 - **Zoom:** clicking a station in the list zooms to it; clicking on the map keeps your view.
