@@ -78,8 +78,3 @@ web/data/                  made by the build (not in git)
 docs/data_spec.md          what each data file holds
 docs/glossary.md           the terms used everywhere (stages, flags, actions, reasons)
 ```
-
-## Planned
-
-Upload mode (one station, the same QAQC run on a user's file, as a container run locally), precipitation
-(IMERG or NLDAS-3) and API, SMAP and ESA CCI soil moisture at the stations.
