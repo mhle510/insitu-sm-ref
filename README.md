@@ -76,6 +76,7 @@ web/vendor/                plotly.js 2.35.2 (MIT), country borders (Natural Eart
 web/data/                  made by the build (not in git)
 docs/data_spec.md          what each data file holds
 docs/glossary.md           the terms used everywhere (stages, flags, actions, reasons)
+docs/viz_parameters.md     the agreed map and time-series settings (restore with git tag viz-ref-2026-12-25)
 ```
 
 ## Map
