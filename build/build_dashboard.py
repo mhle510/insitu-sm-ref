@@ -211,6 +211,16 @@ def build_refs(refs_dir):
             elif "ISMN" in note:
                 out["ismn"].append(r)
         out["ismn"].sort(key=lambda r: "2021" not in r["text"])   # Dorigo et al. (2021) first
+    # curated table: one reference per network (refs/network_references.md) replaces the bibtex list
+    table = os.path.join(refs_dir, "network_references.md")
+    if os.path.exists(table):
+        for line in open(table, encoding="utf-8"):
+            c = [x.strip() for x in line.strip().strip("|").split("|")]
+            if len(c) < 5 or c[0] in ("Network", "") or set(c[0]) <= set("-"):
+                continue
+            doi = c[4]
+            prev = (out["net"].get(c[0]) or [{}])[0].get("url", "")      # keep the bibtex URL when there is no DOI
+            out["net"][c[0]] = [{"text": c[3], "doi": doi, "url": "https://doi.org/" + doi if doi else prev}]
     ack = os.path.join(refs_dir, "ismn_acknowledgement.txt")
     if os.path.exists(ack):
         out["ack"] = " ".join(open(ack, encoding="utf-8").read().split())
@@ -225,6 +235,7 @@ def main():
     ap.add_argument("--decisions-v1", help="decision table of the NLDAS-3 (v1) review")
     ap.add_argument("--decisions-global", help="decision table of the global review")
     ap.add_argument("--out", default=os.path.join(here, "..", "web", "data"))
+    ap.add_argument("--version", default="1.0", help="dataset version shown in the header")
     ap.add_argument("--refs", default=os.path.join(here, "..", "refs"), help="folder with ismn_reference.bibtex and ismn_acknowledgement.txt")
     ap.add_argument("--networks", help="only these networks, comma separated")
     ap.add_argument("--start", default="2001-01-01")
@@ -434,7 +445,7 @@ def main():
         with open(os.path.join(out, "stations.js"), "w") as f:
             f.write("ISMN.stations=")
             json.dump(stations, f, separators=(",", ":"))
-            f.write(";\nISMN.built=%s;\n" % json.dumps({"date": date.today().isoformat(), "product": os.path.basename(os.path.normpath(P)),
+            f.write(";\nISMN.built=%s;\n" % json.dumps({"date": date.today().isoformat(), "version": a.version, "product": os.path.basename(os.path.normpath(P)),
                                                         "start": a.start, "end": a.end}))
 
         # decision tables, every column kept

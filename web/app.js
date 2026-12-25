@@ -888,7 +888,7 @@
   }
 
   function init() {
-    $("built").textContent = "Version: " + (BUILT.product || "") + "  ·  Built: " + (BUILT.date || "");
+    $("built").textContent = "Version " + (BUILT.version || "1.0") + "  ·  Updated " + (BUILT.date || "");
     $("a-reason").innerHTML = '<option value="">(choose a reason)</option>' + WHY.map(function (g) {
       return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + "</option>"; }).join("") + "</optgroup>";
     }).join("");

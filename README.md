@@ -43,12 +43,14 @@ installation, no server and no internet connection are needed. To share, zip the
 | `--start`, `--end` | days written (default 2001-01-01 to 2025-12-31) |
 | `--out` | output folder (default `web/data`) |
 | `--refs` | folder with the ISMN reference files (default `refs/`) |
+| `--version` | dataset version shown in the header (default 1.0) |
 
 ## References
 
 `refs/` holds the files ISMN ships with each download: `ismn_reference.bibtex` (ISMN papers and the papers of
 each network), `ismn_acknowledgement.txt` (networks to acknowledge) and `ISMN_network_flags_descriptions.csv`
-(the networks' own quality flags). The build turns the first two into `web/data/refs.js`. Every station shows
+(the networks' own quality flags), and `network_references.md` (one curated reference per network: the paper that
+describes the network; review it when ISMN updates its files). The build turns these into `web/data/refs.js`. Every station shows
 its network's references; **How to cite** (footer) lists the ISMN papers and the acknowledgement text; the CSV
 download carries the same citations in its header.
 
