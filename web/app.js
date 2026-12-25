@@ -221,9 +221,11 @@
   var TOPO_ATTR = 'Map data: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | ' +
                   'Map style: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)';
   var MAPST = {bg: "simple", op: 0.4, focus: null};
+  // global view: about 315 degrees of longitude across the map (zoom = log2(map width / 512), checked on screen)
+  function mapZoomGlobal() { return Math.max(0, Math.log2(($("map").clientWidth || 440) / 512)); }
   function mapZoomWorld() { return Math.max(0, Math.log2(($("map").clientWidth || 440) / 300)); }
   function mapView(list) {          // the whole world centred on CONUS (no network chosen), or the stations of the chosen network
-    if (!state.net || !list.length) return {center: {lon: -96, lat: 30}, zoom: mapZoomWorld()};
+    if (!state.net || !list.length) return {center: {lon: -96, lat: 30}, zoom: mapZoomGlobal()};
     var lo = list.map(function (s) { return s.lon; }), la = list.map(function (s) { return s.lat; });
     return fitBox(Math.min.apply(null, lo), Math.max.apply(null, lo), Math.min.apply(null, la), Math.max.apply(null, la), 1.4);
   }
