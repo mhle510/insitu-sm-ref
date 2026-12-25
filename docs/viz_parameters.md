@@ -1,7 +1,7 @@
 # Visualisation parameters (reference settings)
 
-Agreed settings for the map and the time series, recorded 2026-12-25. Git tag `viz-ref-2026-12-25` marks this
-version. To return to it: `git checkout viz-ref-2026-12-25 -- web/app.js web/app.css web/index.html web/vendor`.
+Agreed settings for the map and the time series, recorded 2026-12-25, commit `7023ed1` (tag `viz-ref-2026-12-25`).
+To return to them: `git checkout 7023ed1 -- web/app.js web/app.css web/index.html web/vendor`.
 Each value below is taken from the code; the location is given as file and function.
 
 ## 1. Map
