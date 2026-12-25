@@ -71,7 +71,8 @@ CSV (columns `station_id, action, depth_cm, from, to, comment, reviewer, date_re
 build/build_dashboard.py   makes web/data from the products
 refs/                      ISMN reference, acknowledgement and network flag files
 web/index.html, app.js, app.css
-web/vendor/                plotly.js 2.35.2 (MIT) and country borders (Natural Earth via sane-topojson)
+web/vendor/                plotly.js 2.35.2 (MIT), country borders (Natural Earth via sane-topojson) and
+                           state and province lines (Natural Earth admin level 1, public domain)
 web/data/                  made by the build (not in git)
 docs/data_spec.md          what each data file holds
 docs/glossary.md           the terms used everywhere (stages, flags, actions, reasons)
@@ -79,7 +80,8 @@ docs/glossary.md           the terms used everywhere (stages, flags, actions, re
 
 ## Map
 
-- **Background:** Simple (country borders) or Topographic (OpenTopoMap, with a transparency slider). Country borders
-  and names are always drawn on top; names appear as you zoom in.
+- **Background:** Simple (country borders) or Topographic (OpenTopoMap, with a transparency slider). Country borders,
+  state and province lines and country names are always drawn on top; names appear as you zoom in. At world zoom
+  the state lines cover 9 large countries (incl. the US); from zoom 4 they cover all countries.
 - **Elevation:** with Topographic on, the line under the map gives the elevation range in view and at the cursor.
-- **Zoom:** clicking a station in the list zooms to it; clicking on the map keeps your view.
+- **Zoom:** clicking a station in the list zooms to it; clicking on the map keeps your view. Global view shows the whole world centred on CONUS.

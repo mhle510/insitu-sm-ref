@@ -222,9 +222,8 @@
                   'Map style: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)';
   var MAPST = {bg: "simple", op: 0.4, focus: null};
   function mapZoomWorld() { return Math.max(0, Math.log2(($("map").clientWidth || 440) / 300)); }
-  var CONUS = [-125, -66, 24, 50];    // lon0, lon1, lat0, lat1: the start view ("Global view")
-  function mapView(list) {          // CONUS (no network chosen) or the stations of the chosen network
-    if (!state.net || !list.length) return fitBox(CONUS[0], CONUS[1], CONUS[2], CONUS[3], 1.1);
+  function mapView(list) {          // the whole world centred on CONUS (no network chosen), or the stations of the chosen network
+    if (!state.net || !list.length) return {center: {lon: -96, lat: 30}, zoom: mapZoomWorld()};
     var lo = list.map(function (s) { return s.lon; }), la = list.map(function (s) { return s.lat; });
     return fitBox(Math.min.apply(null, lo), Math.max.apply(null, lo), Math.min.apply(null, la), Math.max.apply(null, la), 1.4);
   }
@@ -284,6 +283,11 @@
     if (MAPST.bg === "topo") layers.push({sourcetype: "raster", below: "traces", opacity: 1 - MAPST.op, sourceattribution: TOPO_ATTR,
       source: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png", "https://b.tile.opentopomap.org/{z}/{x}/{y}.png",
                "https://c.tile.opentopomap.org/{z}/{x}/{y}.png"]});
+    // states and provinces (admin level 1), lighter than the country borders, under them
+    if (window.ISMN_ADMIN1_50) layers.push({sourcetype: "geojson", source: window.ISMN_ADMIN1_50, type: "line", below: "traces",
+                 color: "#8a949e", line: {width: 0.5}, opacity: 0.8, maxzoom: 4});
+    if (window.ISMN_ADMIN1_10) layers.push({sourcetype: "geojson", source: window.ISMN_ADMIN1_10, type: "line", below: "traces",
+                 color: "#8a949e", line: {width: 0.5}, opacity: 0.8, minzoom: 4});
     layers.push({sourcetype: "geojson", source: window.ISMN_BORDERS, type: "line", below: "traces",
                  color: "#4a5560", line: {width: 0.8}, opacity: 0.8});
     var rev = state.mode + "|" + state.net + "|" + state.mapRev;
