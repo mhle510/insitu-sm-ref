@@ -336,10 +336,22 @@
     if (!m._ismnBound) {
       m._ismnBound = true;
       m.on("moveend", function () { updateLabels(); updateElev(); });
+      m.on("move", updateScale);
       m.on("mousemove", function (e) { cursorElev(e.lngLat); });
       m.on("mouseout", function () { cursorElev(null); });
     }
-    updateElev();
+    updateElev(); updateScale();
+  }
+  // ---------- scale bars: 1, 9 and 36 km (grid sizes); only bars 12 to 200 px long, at most two (the longest)
+  var SCALE_KM = [1, 9, 36], SCALE_PX = [12, 200];
+  function updateScale() {
+    var m = mapObj(), box = $("m-scale"); if (!m || !box) return;
+    var lat = m.getCenter().lat, mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * Math.pow(2, m.getZoom()));
+    var bars = SCALE_KM.map(function (k) { return [k, k * 1000 / mpp]; })
+                       .filter(function (b) { return b[1] >= SCALE_PX[0] && b[1] <= SCALE_PX[1]; }).slice(-2);
+    box.innerHTML = bars.reverse().map(function (b) {
+      return '<span class="sb"><i style="width:' + b[1].toFixed(1) + 'px"></i>' + b[0] + " km</span>";
+    }).join("");
   }
   var demCache = {};
   function demTile(z, x, y) {

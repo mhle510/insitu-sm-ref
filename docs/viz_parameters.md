@@ -1,7 +1,7 @@
 # Visualisation parameters (reference settings)
 
-Agreed settings for the map and the time series, recorded 2026-12-25, commit `7023ed1` (tag `viz-ref-2026-12-25`).
-To return to them: `git checkout 7023ed1 -- web/app.js web/app.css web/index.html web/vendor`.
+Agreed settings for the map and the time series, recorded 2026-12-25 (scale bars added the same day). Restore point: the commit that last changed this file
+(`git log -1 -- docs/viz_parameters.md`). To return to it: `git checkout <that commit> -- web/app.js web/app.css web/index.html web/vendor`.
 Each value below is taken from the code; the location is given as file and function.
 
 ## 1. Map
@@ -42,6 +42,16 @@ Each value below is taken from the code; the location is given as file and funct
 | This station | #d62728 ring | 8 + 8 | 1 | (red ring) |
 
 Source: `app.js` `C` colours, `drawMap` `tr` and `ring`.
+
+### Scale bars
+
+| Parameter | Value | Where |
+|---|---|---|
+| Lengths | 1, 9 and 36 km (grid sizes) | `app.js` `SCALE_KM` |
+| Shown | Only bars 12 to 200 px long, at most two (the two longest); none at world zoom | `SCALE_PX`, `updateScale` |
+| Length | At the map centre latitude: m per px = 40 075 016.686 · cos(lat) / (512 · 2^zoom); updated while the map moves | `updateScale` |
+| At 40°N | 36 km alone at zoom ~4.3–6.3; 36 + 9 km ~6.3–8.4; 9 km ~8.4–9.5; 9 + 1 km ~9.5–10.4; 1 km ~10.4–13.6 | |
+| Place | Bottom right, left of the map credits; white box, 11 px text | `app.css` `.m-scale` |
 
 ### Elevation line (Topographic only)
 

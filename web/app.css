@@ -174,3 +174,11 @@ details.team[open] summary { margin-right: 4px; }
 .map-ctrl input[type=range] { width: 80px; vertical-align: middle; }
 .m-elev { font-size: 12px; min-height: 16px; padding: 4px 12px 0; }
 .m-elev a { color: inherit; }
+
+/* scale bars: 1, 9, 36 km (one or two shown) */
+.m-scale { position: absolute; z-index: 5; right: 40px; bottom: 8px; display: flex; flex-direction: column; gap: 3px;
+           align-items: flex-end; pointer-events: none; }
+.m-scale:empty { display: none; }
+.m-scale .sb { display: flex; align-items: flex-end; gap: 5px; font-size: 11px; color: #2b333b;
+               background: rgba(255,255,255,.85); padding: 1px 5px; border-radius: 3px; }
+.m-scale .sb i { display: block; height: 5px; border: 1.5px solid #2b333b; border-top: 0; }
