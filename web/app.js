@@ -226,16 +226,24 @@
   function mapZoomWorld() { return Math.max(0, Math.log2(($("map").clientWidth || 440) / 300)); }
   function mapView(list) {          // the whole world centred on CONUS (no network chosen), or the stations of the chosen network
     if (!state.net || !list.length) return {center: {lon: -96, lat: 30}, zoom: mapZoomGlobal()};
-    var lo = list.map(function (s) { return s.lon; }), la = list.map(function (s) { return s.lat; });
-    return fitBox(Math.min.apply(null, lo), Math.max.apply(null, lo), Math.min.apply(null, la), Math.max.apply(null, la), 1.4);
+    var la = list.map(function (s) { return s.lat; }), lx = lonSpan(list.map(function (s) { return s.lon; }));
+    return fitBox(lx[0], lx[1], Math.min.apply(null, la), Math.max.apply(null, la), 1.4);
+  }
+  // shortest longitude range holding all stations: it may cross the date line (e.g. SOILSCAPE: US and New Zealand),
+  // then the east end is given as lon + 360 so the map centres over the Pacific
+  function lonSpan(lons) {
+    var a = lons.slice().sort(function (p, q) { return p - q; }), n = a.length, gap = a[0] + 360 - a[n - 1], i0 = -1;
+    for (var i = 0; i < n - 1; i++) if (a[i + 1] - a[i] > gap) { gap = a[i + 1] - a[i]; i0 = i; }
+    return i0 < 0 ? [a[0], a[n - 1]] : [a[i0 + 1], a[i0] + 360];
   }
   function fitBox(x0, x1, y0, y1, pad) {   // centre and zoom that fit a lon/lat box in the map (Web Mercator)
     var W = ($("map").clientWidth || 440), H = ($("map").clientHeight || 320);
     function my(lat) { var r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return Math.log(Math.tan(Math.PI / 4 + r / 2)); }
     var dx = Math.max(x1 - x0, 1) * pad, dy = Math.max(my(y1) - my(y0), 0.02) * pad;
-    var zx = Math.log2(W * 360 / (256 * dx)), zy = Math.log2(H * 2 * Math.PI / (256 * dy));
+    var zx = Math.log2(W * 360 / (512 * dx)), zy = Math.log2(H * 2 * Math.PI / (512 * dy));   // MapLibre: world = 512 px at zoom 0
     var cy = Math.atan(Math.sinh((my(y0) + my(y1)) / 2)) * 180 / Math.PI;
-    return {center: {lon: (x0 + x1) / 2, lat: cy}, zoom: Math.max(0, Math.min(12, Math.min(zx, zy)))};
+    var cx = (x0 + x1) / 2; if (cx > 180) cx -= 360;
+    return {center: {lon: cx, lat: cy}, zoom: Math.max(0, Math.min(12, Math.min(zx, zy)))};
   }
   // country names: shown when the country is big enough for the zoom (area >= 4e6 km2 / f^2, f = zoom factor
   // relative to the world view); none on the world view; countries under 1000 km2 never
