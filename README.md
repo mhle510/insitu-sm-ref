@@ -1,7 +1,7 @@
 # insitu-sm-ref
 
 Quality-controlled in situ soil moisture (ISMN) for evaluating land surface models and satellite soil moisture
-products, with an offline dashboard to explore and review the QAQC (`ismn_ref_global_v1`).
+products, with a standalone dashboard to explore and review the QAQC (`ismn_ref_global_v1`).
 
 ## Modes
 
@@ -28,7 +28,8 @@ python3 build/build_dashboard.py \
 ```
 
 This writes `web/data/`. Copy the `web/` folder to any computer and open `web/index.html` in a browser. No
-installation, no server and no internet connection are needed. To share, zip the `web/` folder.
+installation and no server are needed; the map's terrain background (OpenTopoMap) loads from the internet.
+To share, zip the `web/` folder.
 
 | Option | Meaning |
 |---|---|

@@ -214,73 +214,57 @@
   function annotated() {
     var a = {}; state.newDec.forEach(function (r) { a[r.station_id] = 1; }); return a;
   }
-  function mapView(list) {          // zoom to the stations of the chosen network, else the whole world
-    if (!state.net || !list.length) return {lon: [-180, 180], lat: [-60, 85], z: 1};
+  // map view: the whole world, or the stations of the chosen network
+  function mapView(list) {
+    var W = ($("map").clientWidth || 440), H = ($("map").clientHeight || 360);
+    if (!state.net || !list.length) return {center: {lon: 10, lat: 25}, zoom: Math.max(0, Math.log2(W / 300))};
     var lo = list.map(function (s) { return s.lon; }), la = list.map(function (s) { return s.lat; });
     var x0 = Math.min.apply(null, lo), x1 = Math.max.apply(null, lo), y0 = Math.min.apply(null, la), y1 = Math.max.apply(null, la);
-    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(24, (x1 - x0) * 1.5), h = Math.max(16, (y1 - y0) * 1.5);
-    var lon = [Math.max(-180, cx - w / 2), Math.min(180, cx + w / 2)];
-    return {lon: lon, lat: [Math.max(-89, cy - h / 2), Math.min(89, cy + h / 2)], z: 360 / (lon[1] - lon[0])};
+    function my(lat) { var r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return Math.log(Math.tan(Math.PI / 4 + r / 2)); }
+    var dx = Math.max(x1 - x0, 1) * 1.4, dy = Math.max(my(y1) - my(y0), 0.02) * 1.4;
+    var zx = Math.log2(W * 360 / (256 * dx)), zy = Math.log2(H * 2 * Math.PI / (256 * dy));
+    var cy = Math.atan(Math.sinh((my(y0) + my(y1)) / 2)) * 180 / Math.PI;
+    return {center: {lon: (x0 + x1) / 2, lat: cy}, zoom: Math.max(0, Math.min(12, Math.min(zx, zy)))};
   }
-  // country names: a country is named only when it is big enough for the zoom level
-  // (area >= 4e6 km2 / zoom^2; no names on the world view; micro-states never)
-  function labelText(z) {
-    var CN = window.ISMN_COUNTRIES || {};
-    return Object.keys(CN).map(function (k) {
-      var a = CN[k][1];
-      return z >= 1.8 && a >= 1000 && a >= 4e6 / (z * z) ? CN[k][0] : "";
-    });
-  }
-  function mapZoom() {            // 1 = whole world
-    var g = $("map")._fullLayout && $("map")._fullLayout.geo;
-    if (!g) return 1;
-    var r = g.lonaxis && g.lonaxis.range, span = r ? Math.abs(r[1] - r[0]) : 360;
-    return (g.projection && g.projection.scale || 1) * 360 / Math.max(span, 1);
-  }
-  var lastZ = null;
-  function updateLabels() {
-    var z = Math.round(mapZoom() * 10) / 10;
-    if (z === lastZ) return;
-    lastZ = z;
-    Plotly.restyle("map", {text: [labelText(z)]}, [0]);
-  }
+  var TOPO = {sourcetype: "raster", below: "traces",
+              source: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png", "https://b.tile.opentopomap.org/{z}/{x}/{y}.png",
+                       "https://c.tile.opentopomap.org/{z}/{x}/{y}.png"],
+              sourceattribution: 'Map data: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | ' +
+                                 'Map style: © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)'};
+
   function drawMap() {
     var list = filtered().filter(function (s) { return s.lat != null && s.lon != null; });
     var traces = [];
     function tr(sub, name, color, size, op) {
-      return {type: "scattergeo", mode: "markers", name: name,
+      return {type: "scattermap", mode: "markers", name: name,
               lon: sub.map(function (s) { return s.lon; }), lat: sub.map(function (s) { return s.lat; }),
               customdata: sub.map(function (s) { return s.id; }),
               text: sub.map(function (s) {
                 return "<b>" + esc(s.name) + "</b> (" + esc(s.net) + ")<br>" +
                        (isSel(s) ? "selected " + esc(s.p0) + " to " + esc(s.p1) : esc(plain(s.why)));
               }),
-              hovertemplate: "%{text}<extra></extra>",
-              marker: {color: color, size: size, opacity: op, line: {width: 0.7, color: "#ffffff"}}};
+              hovertemplate: "%{text}<extra></extra>", marker: {color: color, size: size, opacity: op}};
     }
-    var ann = state.mode === "qc" ? annotated() : {};
-    if (state.mode === "qc") traces.push(tr(list.filter(function (s) { return !isSel(s) && !ann[s.id]; }), "not selected", C.nosel, 5, 0.85));
-    traces.push(tr(list.filter(function (s) { return isSel(s) && !ann[s.id]; }), "selected", C.sel, state.mode === "qc" ? 7 : 6, 0.9));
-    if (state.mode === "qc") traces.push(tr(list.filter(function (s) { return ann[s.id]; }), "annotated", C.ann, 8, 1));
+    function ring(t, color, extra) {      // a halo under the dots (tile maps have no marker outline)
+      var r = JSON.parse(JSON.stringify(t)); r.marker = {color: color, size: t.marker.size + extra, opacity: 1};
+      r.hoverinfo = "skip"; delete r.hovertemplate; return r;
+    }
     var cur = state.id && BY_ID[state.id];
-    if (cur && cur.lat != null && inMode(cur)) {
-      var h = tr([cur], "this station", "rgba(0,0,0,0)", 15, 1);
-      h.marker.line = {width: 2.5, color: C.here}; h.hoverinfo = "skip"; h.hovertemplate = null;
-      traces.push(h);
-    }
-    var codes = Object.keys(window.ISMN_COUNTRIES || {});
-    traces.unshift({type: "scattergeo", locationmode: "ISO-3", locations: codes, text: labelText(mapView(list).z),
-                    mode: "text", textfont: {size: 10, color: "#6b7785"}, hoverinfo: "skip", name: "countries"});
+    if (cur && cur.lat != null && inMode(cur)) traces.push(ring(tr([cur], "this station", C.here, 8, 1), C.here, 8));
+    var ann = state.mode === "qc" ? annotated() : {};
+    var groups = [];
+    if (state.mode === "qc") groups.push(tr(list.filter(function (s) { return !isSel(s) && !ann[s.id]; }), "not selected", C.nosel, 6, 0.9));
+    groups.push(tr(list.filter(function (s) { return isSel(s) && !ann[s.id]; }), "selected", C.sel, state.mode === "qc" ? 8 : 7, 0.95));
+    if (state.mode === "qc") groups.push(tr(list.filter(function (s) { return ann[s.id]; }), "annotated", C.ann, 9, 1));
+    groups.forEach(function (g) { traces.push(ring(g, "#ffffff", 2.5)); traces.push(g); });
     var v = mapView(list), rev = state.mode + "|" + state.net + "|" + state.mapRev;   // same rev = keep the user's zoom
     var layout = {
       margin: {l: 0, r: 0, t: 0, b: 0}, showlegend: false, paper_bgcolor: "#fff", uirevision: rev, dragmode: "pan",
-      geo: {uirevision: rev, projection: {type: "natural earth"}, resolution: 50, showland: true, landcolor: "#faf8f3",
-            showocean: true, oceancolor: "#eaf2fa", showcountries: true, countrycolor: "#c3cbd4",
-            coastlinecolor: "#aab4bf", showframe: false, lonaxis: {range: v.lon}, lataxis: {range: v.lat}}
+      map: {uirevision: rev, style: "white-bg", layers: [TOPO], center: v.center, zoom: v.zoom}
     };
     Plotly.react("map", traces, layout, {displaylogo: false, responsive: true, scrollZoom: true,
-                                          modeBarButtons: [["zoomInGeo", "zoomOutGeo", "resetGeo"]]});
-    lastZ = null; setTimeout(updateLabels, 0);
+                                          modeBarButtons: [["zoomInMap", "zoomOutMap", "resetViewMap"]]})
+      .catch(function () {});   // a tile that fails to load (no internet) must not stop the page
     var leg = state.mode === "qc"
       ? '<span><i style="background:' + C.sel + '"></i>selected</span><span><i style="background:' + C.nosel + '"></i>not selected (hover for the reason)</span>' +
         '<span><i style="background:' + C.ann + '"></i>your annotations</span>'
@@ -870,7 +854,6 @@
     if (!mapReady) {
       drawMap();
       $("map").on("plotly_click", function (ev) { var p = ev.points && ev.points[0]; if (p && p.customdata) selectStation(p.customdata); });
-      $("map").on("plotly_relayout", function () { setTimeout(updateLabels, 0); });
       mapReady = true;
     }
     setMode(m);
