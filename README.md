@@ -3,8 +3,6 @@
 Quality-controlled in situ soil moisture (ISMN) for evaluating land surface models and satellite soil moisture
 products, with an offline dashboard to explore and review the QAQC (`ismn_ref_global_v1`).
 
-Author: Hung Le
-
 ## Modes
 
 The page opens on a home menu with the two modes; **Back to home** returns to it.
@@ -19,9 +17,7 @@ Root zone (LSM mode): `0.1 × L1 + 0.3 × L2 + 0.6 × L3`, with L1 from 5 or 10 
 L3 from 50, 30 or 20 cm. Each depth fills one layer only (L1 first, then L3, then L2). Stations without three
 different depths have no root zone. A root-zone day needs a value at all three layers.
 
-## Build and open
-
-The page reads small data files made by one Python script (Python 3.8+, numpy, pandas):
+## Generate the dashboard
 
 ```bash
 python3 build/build_dashboard.py \
