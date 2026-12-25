@@ -350,7 +350,7 @@
     var bars = SCALE_KM.map(function (k) { return [k, k * 1000 / mpp]; })
                        .filter(function (b) { return b[1] >= SCALE_PX[0] && b[1] <= SCALE_PX[1]; }).slice(-2);
     box.innerHTML = bars.reverse().map(function (b) {
-      return '<span class="sb"><i style="width:' + b[1].toFixed(1) + 'px"></i>' + b[0] + " km</span>";
+      return '<span class="sb"><i style="width:' + b[1].toFixed(1) + 'px"></i><b>' + b[0] + " km</b></span>";
     }).join("");
   }
   var demCache = {};

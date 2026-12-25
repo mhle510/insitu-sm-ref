@@ -51,7 +51,7 @@ Source: `app.js` `C` colours, `drawMap` `tr` and `ring`.
 | Shown | Only bars 12 to 200 px long, at most two (the two longest); none at world zoom | `SCALE_PX`, `updateScale` |
 | Length | At the map centre latitude: m per px = 40 075 016.686 · cos(lat) / (512 · 2^zoom); updated while the map moves | `updateScale` |
 | At 40°N | 36 km alone at zoom ~4.3–6.3; 36 + 9 km ~6.3–8.4; 9 km ~8.4–9.5; 9 + 1 km ~9.5–10.4; 1 km ~10.4–13.6 | |
-| Place | Bottom right, left of the map credits; white box, 11 px text | `app.css` `.m-scale` |
+| Place | Bottom right, left of the map credits; white box, 11 px text; bars end at one line, labels in one 34 px column | `app.css` `.m-scale` |
 
 ### Elevation line (Topographic only)
 

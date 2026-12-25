@@ -182,3 +182,4 @@ details.team[open] summary { margin-right: 4px; }
 .m-scale .sb { display: flex; align-items: flex-end; gap: 5px; font-size: 11px; color: #2b333b;
                background: rgba(255,255,255,.85); padding: 1px 5px; border-radius: 3px; }
 .m-scale .sb i { display: block; height: 5px; border: 1.5px solid #2b333b; border-top: 0; }
+.m-scale .sb b { font-weight: normal; width: 34px; text-align: left; font-variant-numeric: tabular-nums; }   /* labels start in one column */
